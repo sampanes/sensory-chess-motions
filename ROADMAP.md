@@ -119,7 +119,7 @@ The game started with 45 hand-made puzzles. Aim for about 120, with difficulty t
 **Done when:** there are at least 15 puzzles per world. The curve test passes. The daily puzzle
 has been solvable for 365 dates in a row in a test.
 
-**Status (2026-11-06):** the climb is built. Every world has 15 levels (105 in all, up from 45):
+**Status (2026-11-28):** the climb is built. The six piece worlds have 18 levels each, and the team world has 20 (128 in all, up from 45):
 - **Difficulty score** (`src/core/difficulty.ts`, printed by `node scripts/solve-all.ts`): fewest
   moves, plus "guess bits" (how much luck a random tapper needs to stay on a shortest route), plus
   the share of dead-end positions. Score = moves + guess bits, to be tuned by watching kids.
