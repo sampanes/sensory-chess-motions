@@ -1,0 +1,651 @@
+diff --git a/README.md b/README.md
+index c7ff37db3fdc1ea304fa6e2f98afbfa02244629e..8c1a53c1d58c6ce7f1005d8b5ccf5b8a8b44ad79 100644
+--- a/README.md
++++ b/README.md
+@@ -63,7 +63,8 @@ Puzzles are ASCII grids in `src/content/worlds.ts`:
+ 
+ Boards are 3x3 to 6x6, up to 3 friends and 10 treats. Pawns walk toward the top row.
+ `npm test` runs a solver over every level and fails if one can't be finished or needs more
+-than 10 moves. `node scripts/solve-all.ts` prints the move count of every level. The puzzle
++than 10 moves. `node scripts/solve-all.ts` prints how hard every level is (moves, detours, traps), and
++`node scripts/generate.ts R 5` searches random boards for tricky ones to pick from. The puzzle
+ maker's "Grid text" box gives you lines ready to paste.
+ 
+ ### Layout
+diff --git a/ROADMAP.md b/ROADMAP.md
+index 191be2547f875a230df245618ad87218f11943be..42300b4d6a1283945d7a9e6e5e0601728bccea4d 100644
+--- a/ROADMAP.md
++++ b/ROADMAP.md
+@@ -75,14 +75,25 @@ Still open: the first-run tap/hop/munch tutorial, the world-unlock wake-up momen
+ 
+ ## M3 -- More puzzles, a smoother climb
+ 
+-The game has 45 hand-made puzzles. Aim for about 120, with difficulty that rises steadily.
+-
+-- **Difficulty score from the solver**, based on the fewest moves needed, how many tempting wrong
+-  hops there are, and how many dead ends a puzzle has. `scripts/solve-all.ts` prints it for
+-  every level.
+-- **Curve test.** `npm test` checks that difficulty goes up only gently inside each world.
+-- **Puzzle generator script.** It makes random boards, keeps the ones the solver likes, and prints
+-  ASCII grids ready to review and paste into `worlds.ts`.
++The game has 59 puzzles (45 hand-made, 14 found with the generator and picked by hand). Aim for
++about 120, with difficulty that rises steadily.
++
++What the solver says (2026-10-06): a grown-up finishes everything easily, and so will a sharp
++4 year old. Most puzzles are just "tap the glowing dot" over and over. Outside the pawn world,
++**no puzzle has a single wrong move**: a lone rook, bishop, queen, king or knight can always step
++back the way it came. Harder solo puzzles can only add detours. Real decisions need the new
++mechanics in M4.
++
++- **Difficulty score from the solver** (done). `src/core/difficulty.ts` explores every reachable
++  position. It counts shortest-solution hops, detours (hops that eat nothing), traps (first hops
++  that make the puzzle impossible to win) and the share of dead-end positions.
++  `scripts/solve-all.ts` prints the table.
++- **Curve test** (done). `npm test` checks that difficulty climbs inside each world, with small
++  dips only, and that every world ends on a puzzle that needs a plan.
++- **Tricky puzzles** (started). Each world now ends with two detour-heavy puzzles for 4-5 year olds.
++  A world still opens after half the previous one, so little ones are never walled off.
++- **Puzzle generator script** (done). `node scripts/generate.ts R 5` makes random boards, keeps
++  the tricky-but-fair ones, and prints ASCII grids ready to review and paste into `worlds.ts`.
+ - **Daily puzzle.** Each day gets a fresh puzzle, generated from the date and checked by the solver.
+ - **Replay without pressure.** Puzzles that are already finished stay fun to replay, for example
+   with a different treat or music each time.
+@@ -90,22 +101,59 @@ The game has 45 hand-made puzzles. Aim for about 120, with difficulty that rises
+ **Done when:** there are at least 15 puzzles per world. The curve test passes. The daily puzzle
+ has been solvable for 365 dates in a row in a test.
+ 
+-## M4 -- Chess ideas, secretly
+-
+-Bring in real chess ideas one at a time, each disguised as a new game mechanic. Each one gets its
+-own world, solver support and tests.
+-
+-| Mechanic | Secretly teaches |
+-|----------|------------------|
+-| Sleepy guards: squares a sleeping guard "watches" glow softly, and stepping there wakes it | Attacked squares |
+-| Friends block each other (already in the game) | Blocking and paths |
+-| Shoo the grumpy guard: hop onto a guard to send it home | Captures |
+-| Stay safe: a treat sits on a watched square, so eat it with the right friend | Which captures are safe |
+-| Tuck the grumpy king into bed: take away every square he can step to | Checkmate patterns (mate in one) |
+-| Walk the pawn home: move a little friend all the way up past guards | Pawn races and promotion |
+-
+-**Done when:** each mechanic has at least 8 solver-checked puzzles. A 4-5 year old can finish a
+-tuck-the-king-into-bed puzzle, which is a real mate in one, without help.
++## M4 -- Missions: the land comes alive
++
++After the friend worlds comes a second, bigger part of the game for 4-6 year olds. Here kids stop
++practising one piece and start *using* pieces. Every mission is a small job for someone who
++lives in the land, and every job secretly teaches a real chess idea. Still no words: a mission is
++explained by pictures alone.
++
++### What makes it feel alive
++
++- **An adventure map, not a menu.** A winding path through a meadow, a forest, a river and a
++  castle hill. Each mission is a spot on the path, and finishing one visibly changes the land.
++  A bridge gets built, flowers bloom, a lantern lights up, the river gets stepping stones. The
++  map *is* the progress.
++- **Neighbours with needs.** Each mission has a client: a baby bird, a sleepy bear, a lost duckling,
++  a grumpy old king. A picture in a thought bubble shows what they want, such as a berry, their
++  ball or a way home. When the job is done, they react: hugging, dancing, falling asleep happy.
++- **The land keeps living.** Critters wander, blink and turn to watch the friend that is moving.
++  Clouds drift. Morning in the meadow, sunset at the castle. Visiting finished missions shows the
++  clients still happy there.
++- **Friends become a team.** The friends a kid has met wait on a bench at the bottom of the board.
++  Each mission needs the right one, or the right few.
++
++### Mission types
++
++Each type gets its own solver support and tests. The solver proves every mission can be finished,
++and that wrong choices really are wrong.
++
++| Mission | How it plays | Secretly teaches |
++|---------|--------------|------------------|
++| **Pick the right friend** | The bench holds 2-3 friends, but only one can do the job (only the horse can hop the hedge; only the pointy-hat friend fits the diagonal path). A wrong pick tries, scratches its head, and walks back to the bench. | How pieces differ; choosing a piece for a task |
++| **Delivery** | Pick up a parcel and carry it to the client. The parcel is the goal, not the treats. | Planning a route |
++| **Relay** | A parcel too far for one friend: the tower carries it along the row, then the pointy-hat friend takes it diagonally the rest of the way. | Pieces working together |
++| **Make way** | A friend is boxed in. Another friend has to step aside, in the right order. | Blocking and unblocking |
++| **Sleepy guards** | Squares a sleeping cat "watches" glow softly. Stepping there wakes it, and everyone hops back to start. | Attacked squares |
++| **Catch the butterfly** | A butterfly flutters along a set path after every hop. Be where it lands. | Thinking a move ahead |
++| **Shoo the grumpy guard** | Hop onto a guard to send it home, but only where no other guard is watching. | Captures, and which captures are safe |
++| **Tuck the grumpy king into bed** | Take away every square the grumpy king could step to. He yawns and sleeps. | Checkmate patterns (mate in one) |
++| **Walk the pawn home** | Get a little friend all the way up past the guards to become a queen. | Pawn races and promotion |
++
++### How it gets built
++
++1. **Mission engine in `src/core`**, pure and tested. A mission is a puzzle plus a goal (eat all,
++   deliver, reach, put to sleep), a bench of friends to choose from, and optional moving
++   critters or watched squares. The solver's state grows only by what a mission uses: what is
++   carried, the critter's step, which friends are on the board.
++2. **"Pick the right friend" first.** It reuses today's rules almost as-is, and it gives the
++   biggest jump in thinking.
++3. **The adventure map**, with land changes and a client for every mission.
++4. **Then the other mission types**, one at a time, each with at least 6 solver-checked missions.
++
++**Done when:** a 4-5 year old picks the right friend for a job on purpose, not by trying all of
++them. They finish a tuck-the-king-into-bed mission, which is a real mate in one, without help.
++They want to go back to the map to see the clients.
+ 
+ ## M5 -- Bridge to the real board
+ 
+diff --git a/scripts/generate.ts b/scripts/generate.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..55a336af658b191b88cec49858debf0fcaed491b
+--- /dev/null
++++ b/scripts/generate.ts
+@@ -0,0 +1,85 @@
++// Dev helper: search random boards for puzzles the solver rates as tricky,
++// and print the best ones as ASCII grids ready to review and paste into
++// src/content/worlds.ts. A person still picks which ones are fun and readable.
++//
++// Run:  node scripts/generate.ts <friends> [size] [count] [seed]
++//   friends  piece letters, e.g. R (one rook) or RB (rook and bishop)
++//   size     board size, 4-6 (default 5)
++//   count    how many to print (default 6)
++//   seed     random seed, so a run can be repeated (default 1)
++//
++// Example: node scripts/generate.ts N 5 6 42
++
++import { analyze, type Difficulty } from '../src/core/difficulty.ts';
++import { parseGrid, startState } from '../src/core/puzzle.ts';
++
++const [letters = 'R', sizeArg = '5', countArg = '6', seedArg = '1'] = process.argv.slice(2);
++const size = Number(sizeArg);
++const count = Number(countArg);
++const TRIES = 40_000;
++const MAX_MOVES = 8;
++const MAX_DETOURS = 4;
++
++// Small, repeatable random numbers (mulberry32).
++let seed = Number(seedArg) >>> 0;
++function rand(): number {
++  seed = (seed + 0x6d2b79f5) >>> 0;
++  let t = seed;
++  t = Math.imul(t ^ (t >>> 15), t | 1);
++  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
++  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
++}
++const pick = (n: number) => Math.floor(rand() * n);
++
++function randomGrid(): string[] {
++  const cells: string[] = Array(size * size).fill('.');
++  const free = () => {
++    for (;;) {
++      const i = pick(cells.length);
++      if (cells[i] === '.') return i;
++    }
++  };
++  for (const ch of letters) {
++    let at = free();
++    while (ch === 'P' && at < size) at = free(); // pawns never start on the top row
++    cells[at] = ch;
++  }
++  const rocks = 1 + pick(size);
++  for (let i = 0; i < rocks; i++) cells[free()] = '#';
++  const treats = 2 + pick(3);
++  for (let i = 0; i < treats; i++) cells[free()] = '*';
++  const rows: string[] = [];
++  for (let r = 0; r < size; r++) rows.push(cells.slice(r * size, r * size + size).join(''));
++  return rows;
++}
++
++/**
++ * Tricky but fair for 4-5 year olds: a few real detours (or traps), a short
++ * route, and an uncluttered board. A maze of rocks is hard, but not fun.
++ */
++function worth(d: Difficulty, treats: number, rocks: number): number {
++  if (d.moves > MAX_MOVES || d.moves < 3) return -1;
++  if (d.detours > MAX_DETOURS || (d.detours < 2 && d.traps === 0)) return -1;
++  return d.score - treats - rocks;
++}
++
++const found = new Map<string, { grid: string[]; d: Difficulty; value: number }>();
++for (let i = 0; i < TRIES; i++) {
++  const grid = randomGrid();
++  const res = parseGrid(grid);
++  if (!res.ok) continue;
++  const d = analyze(res.puzzle, startState(res.puzzle), 50_000);
++  if (!d) continue;
++  const value = worth(d, res.puzzle.treats.length, res.puzzle.rocks.filter(Boolean).length);
++  if (value < 0) continue;
++  const key = grid.join('/');
++  if (!found.has(key)) found.set(key, { grid, d, value });
++}
++
++const best = [...found.values()].sort((a, b) => b.value - a.value).slice(0, count);
++for (const { grid, d } of best) {
++  console.log(`// moves ${d.moves}, detours ${d.detours}, traps ${d.traps}, score ${d.score}`);
++  console.log(grid.map((row) => `'${row}',`).join('\n'));
++  console.log('');
++}
++if (best.length === 0) console.log('Nothing tricky found. Try another seed or size.');
+diff --git a/scripts/solve-all.ts b/scripts/solve-all.ts
+index 394183b23c5d2c7240f091a941351562cc656977..53de0ca9f5ce52feeb96ed35c42a5375928e4087 100644
+--- a/scripts/solve-all.ts
++++ b/scripts/solve-all.ts
+@@ -1,14 +1,20 @@
+-// Dev helper: print the shortest solution length of every built-in level.
++// Dev helper: print how hard every built-in level is.
+ // Run: node scripts/solve-all.ts
++// Columns are explained at the top of src/core/difficulty.ts.
+ import { WORLDS } from '../src/content/worlds.ts';
++import { analyze } from '../src/core/difficulty.ts';
+ import { mustParse, startState } from '../src/core/puzzle.ts';
+-import { solve } from '../src/core/solver.ts';
+ 
++console.log('level        moves detours traps trap%  score');
+ for (const w of WORLDS) {
+   for (const l of w.levels) {
+     const p = mustParse(l.grid);
+-    const res = solve(p, startState(p));
+-    const detail = res.status === 'solved' ? `${res.moves.length} moves` : res.status.toUpperCase();
+-    console.log(`${l.id.padEnd(12)} ${detail}`);
++    const d = analyze(p, startState(p));
++    if (!d) {
++      console.log(`${l.id.padEnd(12)} UNSOLVABLE OR TOO BIG`);
++      continue;
++    }
++    const cols = [d.moves, d.detours, d.traps, Math.round(d.trapRate * 100), d.score];
++    console.log(`${l.id.padEnd(12)} ${cols.map((n) => String(n).padStart(5)).join(' ')}`);
+   }
+ }
+diff --git a/src/content/worlds.ts b/src/content/worlds.ts
+index 89c245f4bcf2b5817198d2201f63b11b56d5947a..6b56eb6f379a9465a25161daf2a7596a34a0413e 100644
+--- a/src/content/worlds.ts
++++ b/src/content/worlds.ts
+@@ -46,10 +46,6 @@ export const WORLDS: readonly World[] = [
+        '.*..',
+        '..*.',
+        '...K'],
+-      ['*...',
+-       '....',
+-       '.K..',
+-       '...*'],
+       ['.....',
+        '.***.',
+        '.*K*.',
+@@ -60,11 +56,25 @@ export const WORLDS: readonly World[] = [
+        '..K..',
+        '.....',
+        '.....'],
++      ['*...',
++       '....',
++       '.K..',
++       '...*'],
+       ['.....',
+        '*#.#*',
+        '..K..',
+        '.#.#.',
+        '.....'],
++      ['..*..',
++       '.....',
++       '..K..',
++       '.....',
++       '#...*'],
++      ['...#.',
++       '*....',
++       '.....',
++       'K..*.',
++       '*....'],
+     ],
+   }),
+ 
+@@ -107,6 +117,16 @@ export const WORLDS: readonly World[] = [
+        '.#*#.',
+        '.#.#.',
+        'R#..*'],
++      ['....R',
++       '#*...',
++       '..*..',
++       '...*.',
++       '*....'],
++      ['*....',
++       '...R.',
++       '..*..',
++       '.*...',
++       '.#..*'],
+     ],
+   }),
+ 
+@@ -130,6 +150,11 @@ export const WORLDS: readonly World[] = [
+        '..B..',
+        '.....',
+        '.....'],
++      ['....*',
++       '.#...',
++       '*.B..',
++       '...#.',
++       '..*..'],
+       ['*...*',
+        '.....',
+        '..B..',
+@@ -140,11 +165,16 @@ export const WORLDS: readonly World[] = [
+        '#.B.#',
+        '.....',
+        '..*.*'],
+-      ['....*',
+-       '.#...',
+-       '*.B..',
+-       '...#.',
+-       '..*..'],
++      ['*.B..',
++       '.....',
++       '..#..',
++       '.....',
++       '*....'],
++      ['.....',
++       '*....',
++       '.B...',
++       '..#.*',
++       '.*.*.'],
+     ],
+   }),
+ 
+@@ -163,16 +193,16 @@ export const WORLDS: readonly World[] = [
+        '....',
+        '....',
+        'Q...'],
+-      ['*.*.*',
+-       '.....',
+-       '*.Q.*',
+-       '.....',
+-       '*.*.*'],
+       ['..*..',
+        '.....',
+        '*.#.*',
+        '.#Q#.',
+        '.....'],
++      ['*.*.*',
++       '.....',
++       '*.Q.*',
++       '.....',
++       '*.*.*'],
+       ['*...#.',
+        '.#....',
+        '...*..',
+@@ -184,6 +214,16 @@ export const WORLDS: readonly World[] = [
+        '..Q..',
+        '*...*',
+        '.*.*.'],
++      ['.*...',
++       '.#..*',
++       'Q....',
++       '.....',
++       '...*.'],
++      ['..*..',
++       '....*',
++       '#*...',
++       '...*.',
++       'Q....'],
+     ],
+   }),
+ 
+@@ -222,6 +262,16 @@ export const WORLDS: readonly World[] = [
+        '.....',
+        '#####',
+        '..N..'],
++      ['N.#..',
++       '.....',
++       '.....',
++       '...*.',
++       '....*'],
++      ['...*N',
++       '....*',
++       '.....',
++       '#....',
++       '...*.'],
+       ['..*...',
+        '.####.',
+        '.#..#.',
+@@ -238,10 +288,6 @@ export const WORLDS: readonly World[] = [
+     sky: '#dcfce7',
+     lesson: 'The Pawn steps straight up one square, but can only eat diagonally. Something right in front of it blocks it. When it reaches the far side it becomes a Queen!',
+     grids: [
+-      ['.*..',
+-       '....',
+-       '..P.',
+-       '....'],
+       ['....',
+        '....',
+        '...*',
+@@ -250,19 +296,33 @@ export const WORLDS: readonly World[] = [
+        '.*..',
+        '..*.',
+        '...P'],
++      ['.*..',
++       '....',
++       '..P.',
++       '....'],
+       ['.*..',
+        '.*..',
+        '*...',
+        '.P..'],
++      ['*...*',
++       '.....',
++       '..*..',
++       '.*...',
++       '..P..'],
+       ['....*',
+        '.....',
+        '*....',
+        '.....',
+        '..P..'],
+-      ['*...*',
+-       '.....',
+-       '..*..',
+-       '.*...',
++      ['.....',
++       '...#.',
++       '...**',
++       '..P..',
++       '.*.*.'],
++      ['*.#..',
++       '.#...',
++       '...*.',
++       '.*.*.',
+        '..P..'],
+     ],
+   }),
+@@ -279,32 +339,42 @@ export const WORLDS: readonly World[] = [
+        '.....',
+        '.....',
+        'R...B'],
+-      ['..*..',
++      ['*.*.*',
+        '.....',
+-       'N...K',
+        '.....',
+-       '*....'],
++       '.....',
++       'QN...'],
+       ['*...*',
+        '.....',
+        '..*..',
+        '.....',
+        'RB...'],
+-      ['*.*.*',
+-       '.....',
++      ['*....*',
++       '......',
++       '..##..',
++       '..#...',
++       '......',
++       'NR..*.'],
++      ['..*..',
+        '.....',
++       'N...K',
+        '.....',
+-       'QN...'],
++       '*....'],
+       ['..*..',
+        '.*.*.',
+        '.....',
+        '.#.#.',
+        'R.P.B'],
+-      ['*....*',
+-       '......',
+-       '..##..',
+-       '..#...',
+-       '......',
+-       'NR..*.'],
++      ['....*',
++       '.....',
++       'R.#*.',
++       '..*B.',
++       '.....'],
++      ['.*B..',
++       '.#.R.',
++       '.*...',
++       '.....',
++       '..*..'],
+     ],
+   }),
+ ];
+diff --git a/src/core/difficulty.ts b/src/core/difficulty.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..078689c2543cb7643720e5254ddc594912292445
+--- /dev/null
++++ b/src/core/difficulty.ts
+@@ -0,0 +1,90 @@
++// How hard a puzzle really is, measured by exploring every position it can
++// reach. Shortest-solution length alone is a poor guide: eating five treats in
++// a row that are all in plain reach is easy, while a two-treat puzzle where
++// the friend has to walk around a wall first makes a small child think.
++//
++//   moves    -- hops in a shortest solution
++//   detours  -- hops in that solution that eat nothing (planning a route)
++//   traps    -- first hops that make the puzzle impossible to finish
++//   trapRate -- share of all reachable positions that can no longer be won
++//   score    -- one rough number combining the above, for ordering levels
++
++import { applyMove, hopsFor, isWon } from './rules.ts';
++import { keyOf, solve } from './solver.ts';
++import type { GameState, Puzzle } from './types.ts';
++
++export interface Difficulty {
++  moves: number;
++  detours: number;
++  traps: number;
++  trapRate: number;
++  score: number;
++}
++
++export const ANALYZE_STATE_LIMIT = 200_000;
++
++export function analyze(p: Puzzle, start: GameState, stateLimit = ANALYZE_STATE_LIMIT): Difficulty | null {
++  const best = solve(p, start);
++  if (best.status !== 'solved') return null;
++
++  // Explore every reachable position and remember who leads where.
++  const startKey = keyOf(start);
++  const succ = new Map<number, number[]>();
++  const won = new Set<number>();
++  let frontier: GameState[] = [start];
++  succ.set(startKey, []);
++  if (isWon(start)) won.add(startKey);
++  while (frontier.length > 0) {
++    const next: GameState[] = [];
++    for (const state of frontier) {
++      const out = succ.get(keyOf(state))!;
++      if (isWon(state)) continue; // the puzzle ends here
++      for (let fi = 0; fi < state.friends.length; fi++) {
++        for (const to of hopsFor(p, state, fi)) {
++          const res = applyMove(p, state, { friend: fi, to })!;
++          const k = keyOf(res.state);
++          out.push(k);
++          if (succ.has(k)) continue;
++          succ.set(k, []);
++          if (isWon(res.state)) won.add(k);
++          if (succ.size > stateLimit) return null;
++          next.push(res.state);
++        }
++      }
++    }
++    frontier = next;
++  }
++
++  // Walk backwards from every winning position to find the winnable ones.
++  const preds = new Map<number, number[]>();
++  for (const [from, outs] of succ) {
++    for (const to of outs) {
++      const list = preds.get(to);
++      if (list) list.push(from);
++      else preds.set(to, [from]);
++    }
++  }
++  const winnable = new Set<number>(won);
++  const queue = [...won];
++  while (queue.length > 0) {
++    const k = queue.pop()!;
++    for (const from of preds.get(k) ?? []) {
++      if (winnable.has(from)) continue;
++      winnable.add(from);
++      queue.push(from);
++    }
++  }
++
++  const moves = best.moves.length;
++  let detours = 0;
++  let state = start;
++  for (const m of best.moves) {
++    const res = applyMove(p, state, m)!;
++    if (res.ate < 0) detours++;
++    state = res.state;
++  }
++  const traps = new Set(succ.get(startKey)!.filter((k) => !winnable.has(k))).size;
++  const trapRate = 1 - winnable.size / succ.size;
++  const score = moves + 2 * detours + 2 * traps + Math.round(8 * trapRate);
++  return { moves, detours, traps, trapRate, score };
++}
+diff --git a/src/core/solver.ts b/src/core/solver.ts
+index be76ea5b7c056ae598cc7ede743627d8301a72ad..ea92ea57fb60ceb1e103dff9987537bad7e279e1 100644
+--- a/src/core/solver.ts
++++ b/src/core/solver.ts
+@@ -18,7 +18,7 @@ const KIND_CODE = new Map<Kind, number>(KINDS.map((k, i) => [k, i]));
+ 
+ // Plain arithmetic (not bitwise) so keys can exceed 32 bits:
+ // 10 treat bits + 3 friends * 9 bits = 37 bits, well under 2^53.
+-function keyOf(s: GameState): number {
++export function keyOf(s: GameState): number {
+   let key = s.left;
+   for (const f of s.friends) key = key * 512 + KIND_CODE.get(f.kind)! * 64 + f.at;
+   return key;
+diff --git a/tests/levels.test.ts b/tests/levels.test.ts
+index 54045444b43c1d395e04ecb211b2326e96ea480a..f57906f9eb67a93902ea79d5f8e9dd1fd5c00d80 100644
+--- a/tests/levels.test.ts
++++ b/tests/levels.test.ts
+@@ -1,7 +1,8 @@
+ import assert from 'node:assert/strict';
+ import { test } from 'node:test';
+ import { WORLDS, findLevel } from '../src/content/worlds.ts';
+-import { parseGrid, startState } from '../src/core/puzzle.ts';
++import { analyze } from '../src/core/difficulty.ts';
++import { mustParse, parseGrid, startState } from '../src/core/puzzle.ts';
+ import { solve } from '../src/core/solver.ts';
+ 
+ // Tiny players: a level should never need more than this many hops.
+@@ -69,6 +70,26 @@ test('no two levels are the same puzzle', () => {
+   assert.equal(new Set(grids).size, grids.length);
+ });
+ 
++test('difficulty climbs inside each world, and every world ends on a tricky puzzle', () => {
++  for (const w of WORLDS) {
++    const scores = w.levels.map((l) => {
++      const p = mustParse(l.grid);
++      const d = analyze(p, startState(p));
++      assert.ok(d, `${l.id} could not be analyzed`);
++      return d;
++    });
++    for (let i = 1; i < scores.length; i++) {
++      // A dip of 1 is fine; a big drop means the levels are out of order.
++      assert.ok(
++        scores[i].score >= scores[i - 1].score - 1,
++        `${w.levels[i].id} (score ${scores[i].score}) is much easier than the level before it (${scores[i - 1].score})`,
++      );
++    }
++    const last = scores[scores.length - 1];
++    assert.ok(last.detours >= 2 || last.traps >= 1, `${w.id} should end with a puzzle that needs a plan`);
++  }
++});
++
+ test('every world has a few levels', () => {
+   for (const w of WORLDS) assert.ok(w.levels.length >= 5, w.id);
+ });

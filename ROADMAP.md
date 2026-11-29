@@ -119,7 +119,10 @@ The game started with 45 hand-made puzzles. Aim for about 120, with difficulty t
 **Done when:** there are at least 15 puzzles per world. The curve test passes. The daily puzzle
 has been solvable for 365 dates in a row in a test.
 
-**Status (2026-11-28):** the climb is built. The six piece worlds have 18 levels each, and the team world has 20 (128 in all, up from 45):
+**Status (2026-11-29):** the climb is built. There are 133 levels, including 14 recovered from the
+first generator run. A bridge level fills a gap in the pawn curve and every world still finishes
+on an 8x8 board.
+
 - **Difficulty score** (`src/core/difficulty.ts`, printed by `node scripts/solve-all.ts`): fewest
   moves, plus "guess bits" (how much luck a random tapper needs to stay on a shortest route), plus
   the share of dead-end positions. Score = moves + guess bits, to be tuned by watching kids.
@@ -146,6 +149,12 @@ has been solvable for 365 dates in a row in a test.
 
 Every "done when" box is checked except watching real kids play. Today's puzzle may star a friend
 the kid has not met yet, with no intro first; that is fine (John, 2026-11-06).
+
+The first difficulty pass separated detours (hops without a treat) from traps (first hops that
+leave no route to a win). Detours give a solo piece a longer route to plan. Pawn promotion,
+blocking and watched squares can make the choice of move matter in ways a reversible solo hop
+cannot. The original tally and generator are preserved in
+[`docs/pre-pull-work-2026-11-20.patch`](docs/pre-pull-work-2026-11-20.patch).
 
 ## M4 -- Chess ideas, secretly
 
@@ -295,6 +304,22 @@ lost, or stickers a kid does not remember earning after a month away, would conf
 
 **Done when:** each mechanic has at least 8 solver-checked puzzles. A 4-5 year old can finish a
 tuck-the-king-into-bed puzzle, which is a real mate in one, without help.
+
+### Mission map proposal
+
+The mission map is a proposal for ages 4 to 6. Jobs are explained in pictures. A path leads
+through a meadow, forest, river and castle hill. Finishing a job changes a spot on the map:
+a bridge appears, a lantern lights up or flowers bloom. Neighbours show what they need in a
+thought bubble and stay happy when the player returns. Friends wait on a bench until a job
+needs them.
+
+The first prototype would let a child choose the friend that can do the job. Other candidates
+are delivering a parcel, handing it from one piece to another, making room for a blocked friend
+and catching a butterfly that moves after each hop. A mission solver would reuse the movement
+rules and track what the goal needs, such as the parcel's position or the butterfly's next step.
+Build the map once the friend choice plays well, then add each mission type with at least six
+solver-checked puzzles. In a play session, look for a deliberate choice of friend, a mate-in-one
+finished without help and a child who wants to visit the neighbours again.
 
 ## M5 -- Bridge to the real board
 
