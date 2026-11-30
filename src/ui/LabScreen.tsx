@@ -13,7 +13,8 @@
 //                            Variants: glow (squares light while a friend is held) or beams.
 //                            Beams graduated into Bedtime itself (2026-11-24); glow stays here.
 //   chase     (#/lab/chase)  the slime moves now: move king and queen (or rooks) one at a
-//                            time and corner it, a real endgame (src/core/chase.ts).
+//                            time and corner it, a real endgame (src/core/chase.ts). Friends
+//                            munch the slime's snacks (captures) on the way.
 //   boss      (#/lab/boss)   a slime boss with a crown for each friend world: a bedtime
 //                            puzzle only that world's friend can finish.
 // (Tiptoe puzzles and the pawn walk graduated to their own home bubbles.)

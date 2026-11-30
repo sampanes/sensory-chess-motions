@@ -12,13 +12,16 @@
 //   - Every square around it watched but the slime itself not: stalemate.
 //     Also undone.
 //   - Your own king can never step next to the slime.
+//   - Snacks ('*') are the slime's own: it never steps on one, and they block
+//     lines like rocks. A friend that lands on a snack eats it (in chess, a
+//     capture), and then the square is grass.
 //
 // The slime plays as well as it can. Every position is worked out before the
 // first move (a small endgame table), so the slime always picks the step that
 // keeps it free longest, and the hint hand knows the quickest way to win.
 //
-// Grid text: '.' grass, '#' rock, 'k' the slime, capitals (K Q R B N) for the
-// friends. Pawns do not play: a pawn moves differently from how it catches.
+// Grid text: '.' grass, '#' rock, '*' a snack, 'k' the slime, capitals (K Q R B N)
+// for the friends. Pawns do not play: a pawn moves differently from how it catches.
 
 import { KIND_BY_CHAR, LIMITS } from './puzzle.ts';
 import { escapes, mateStatus, type MatePuzzle, type MateStatus } from './mate.ts';
@@ -30,16 +33,23 @@ export interface ChasePuzzle {
   rocks: readonly boolean[];
   /** The friends, in a fixed order; a state lists their squares in the same order. */
   kinds: readonly Kind[];
+  /** Snack squares at the start, in a fixed order; a state keeps one bit per snack. */
+  snacks: readonly number[];
   start: ChaseState;
 }
 
 export interface ChaseState {
   slime: number;
   friends: readonly number[];
+  /** Bit k set: snack k (`pz.snacks[k]`) is still on the board. */
+  snacks: number;
 }
 
-/** Biggest board and team the endgame table is worked out for. */
-export const CHASE_LIMITS = { maxSquares: 36, maxFriends: 2 };
+/** Biggest board, team and snack pile the endgame table is worked out for. */
+export const CHASE_LIMITS = { maxSquares: 36, maxFriends: 2, maxSnacks: 3, maxPositions: 125_000 };
+
+/** Positions the endgame table has to work out: every snack pile, slime square and friend square. */
+export const tableSize = (squares: number, friends: number, snacks: number) => (1 << snacks) * squares ** (friends + 1);
 
 type Dir = readonly [number, number];
 const STRAIGHT: readonly Dir[] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -59,6 +69,7 @@ export function parseChase(grid: readonly string[]): ChaseParse {
   const rocks: boolean[] = [];
   const kinds: Kind[] = [];
   const at: number[] = [];
+  const snacks: number[] = [];
   let slime = -1;
   for (let r = 0; r < rows; r++) {
     if (grid[r].length !== cols) return { ok: false, error: `Row ${r + 1} has the wrong length.` };
@@ -67,6 +78,10 @@ export function parseChase(grid: readonly string[]): ChaseParse {
       const pos = r * cols + c;
       rocks.push(ch === '#');
       if (ch === '.' || ch === '#') continue;
+      if (ch === '*') {
+        snacks.push(pos);
+        continue;
+      }
       if (ch === 'k') {
         if (slime >= 0) return { ok: false, error: 'Only one slime.' };
         slime = pos;
@@ -83,7 +98,11 @@ export function parseChase(grid: readonly string[]): ChaseParse {
   if (kinds.length === 0 || kinds.length > CHASE_LIMITS.maxFriends) {
     return { ok: false, error: `Needs 1-${CHASE_LIMITS.maxFriends} friends.` };
   }
-  const puzzle: ChasePuzzle = { rows, cols, rocks, kinds, start: { slime, friends: at } };
+  if (snacks.length > CHASE_LIMITS.maxSnacks) return { ok: false, error: `At most ${CHASE_LIMITS.maxSnacks} snacks.` };
+  if (tableSize(rows * cols, kinds.length, snacks.length) > CHASE_LIMITS.maxPositions) {
+    return { ok: false, error: 'Too big for the slime to think about quickly: a smaller board, or fewer snacks.' };
+  }
+  const puzzle: ChasePuzzle = { rows, cols, rocks, kinds, snacks, start: { slime, friends: at, snacks: (1 << snacks.length) - 1 } };
   if (!legalForKid(puzzle, puzzle.start)) return { ok: false, error: 'The start is not a fair position (slime watched, or kings side by side).' };
   return { ok: true, puzzle };
 }
@@ -98,9 +117,33 @@ export function friendsIn(pz: ChasePuzzle, s: ChaseState): Friend[] {
   return pz.kinds.map((kind, i) => ({ kind, at: s.friends[i] }));
 }
 
-/** The same position as a bedtime board, so the bedtime rules answer for it. */
+/** Snack k is still on the board. */
+export const hasSnack = (s: ChaseState, k: number) => ((s.snacks >> k) & 1) === 1;
+
+/** Index of the snack still standing on `pos`, or -1. */
+export function snackAt(pz: ChasePuzzle, s: ChaseState, pos: number): number {
+  const k = pz.snacks.indexOf(pos);
+  return k >= 0 && hasSnack(s, k) ? k : -1;
+}
+
+// Rocks plus the snacks still standing, one array per snack pile, made once.
+const WALLS = new WeakMap<ChasePuzzle, (readonly boolean[])[]>();
+function walls(pz: ChasePuzzle, mask: number): readonly boolean[] {
+  let all = WALLS.get(pz);
+  if (!all) {
+    all = [];
+    WALLS.set(pz, all);
+  }
+  return (all[mask] ??= pz.rocks.map((rock, pos) => rock || pz.snacks.some((sq, k) => sq === pos && ((mask >> k) & 1) === 1)));
+}
+
+/**
+ * The same position as a bedtime board, so the bedtime rules answer for it.
+ * Snacks still standing count as rocks there: the slime cannot step on them and
+ * they block every line.
+ */
 export function asMate(pz: ChasePuzzle, s: ChaseState): MatePuzzle {
-  return { rows: pz.rows, cols: pz.cols, rocks: pz.rocks, king: s.slime, fixed: friendsIn(pz, s), tray: [] };
+  return { rows: pz.rows, cols: pz.cols, rocks: walls(pz, s.snacks), king: s.slime, fixed: friendsIn(pz, s), tray: [] };
 }
 
 export function statusOf(pz: ChasePuzzle, s: ChaseState): MateStatus {
@@ -113,13 +156,14 @@ const near = (cols: number, a: number, b: number) =>
 /** The kid may move from here: nobody overlaps, the kings are apart, and the slime is not watched. */
 function legalForKid(pz: ChasePuzzle, s: ChaseState): boolean {
   const all = [s.slime, ...s.friends];
-  if (new Set(all).size !== all.length || all.some((pos) => pz.rocks[pos])) return false;
+  const wall = walls(pz, s.snacks);
+  if (new Set(all).size !== all.length || all.some((pos) => wall[pos])) return false;
   if (pz.kinds.some((k, i) => k === 'king' && near(pz.cols, s.friends[i], s.slime))) return false;
   const st = statusOf(pz, s);
   return st === 'free';
 }
 
-/** Squares friend `i` can move to. */
+/** Squares friend `i` can move to. A snack square is one of them: the friend eats it. */
 export function friendMoves(pz: ChasePuzzle, s: ChaseState, i: number): number[] {
   const kind = pz.kinds[i];
   const from = s.friends[i];
@@ -135,6 +179,7 @@ export function friendMoves(pz: ChasePuzzle, s: ChaseState, i: number): number[]
         const pos = r * pz.cols + c;
         if (taken(pos)) break;
         out.push(pos);
+        if (snackAt(pz, s, pos) >= 0) break; // it can eat the snack, not go past it
       }
     }
     return out;
@@ -151,8 +196,14 @@ export function friendMoves(pz: ChasePuzzle, s: ChaseState, i: number): number[]
   return out;
 }
 
-export function moveFriend(s: ChaseState, i: number, to: number): ChaseState {
-  return { slime: s.slime, friends: s.friends.map((at, j) => (j === i ? to : at)) };
+/** Friend `i` moves to `to`, and eats the snack there if there is one. */
+export function moveFriend(pz: ChasePuzzle, s: ChaseState, i: number, to: number): ChaseState {
+  const k = snackAt(pz, s, to);
+  return {
+    slime: s.slime,
+    friends: s.friends.map((at, j) => (j === i ? to : at)),
+    snacks: k >= 0 ? s.snacks & ~(1 << k) : s.snacks,
+  };
 }
 
 /** Where the slime may step: unwatched squares, or a friend next to it that nobody protects. */
@@ -179,7 +230,7 @@ export const NEVER = -1;
 
 function indexOf(pz: ChasePuzzle, s: ChaseState): number {
   const n = pz.rows * pz.cols;
-  let i = s.slime;
+  let i = s.snacks * n + s.slime;
   for (const at of s.friends) i = i * n + at;
   return i;
 }
@@ -191,12 +242,12 @@ function stateAt(pz: ChasePuzzle, index: number): ChaseState {
     friends[k] = index % n;
     index = Math.floor(index / n);
   }
-  return { slime: index, friends };
+  return { slime: index % n, friends, snacks: Math.floor(index / n) };
 }
 
 export function solveChase(pz: ChasePuzzle): ChaseTable {
   const n = pz.rows * pz.cols;
-  const size = n ** (pz.kinds.length + 1);
+  const size = tableSize(n, pz.kinds.length, pz.snacks.length);
   const kid = new Int16Array(size).fill(NEVER);
   const slime = new Int16Array(size).fill(NEVER);
   // Moves, worked out once. Kid: each position's next positions (slime to move).
@@ -209,12 +260,13 @@ export function solveChase(pz: ChasePuzzle): ChaseTable {
   for (let i = 0; i < size; i++) {
     const s = stateAt(pz, i);
     const all = [s.slime, ...s.friends];
-    if (new Set(all).size !== all.length || all.some((pos) => pz.rocks[pos])) continue;
+    const wall = walls(pz, s.snacks);
+    if (new Set(all).size !== all.length || all.some((pos) => wall[pos])) continue;
     if (pz.kinds.some((k, f) => k === 'king' && near(pz.cols, s.friends[f], s.slime))) continue;
     const st = statusOf(pz, s);
     if (st === 'free') {
       kidLegal.push(i);
-      kidNext[i] = pz.kinds.flatMap((_, f) => friendMoves(pz, s, f).map((to) => indexOf(pz, moveFriend(s, f, to))));
+      kidNext[i] = pz.kinds.flatMap((_, f) => friendMoves(pz, s, f).map((to) => indexOf(pz, moveFriend(pz, s, f, to))));
     }
     // As a slime-to-move position (it may be watched: the kid just moved).
     if (st === 'mate') {
@@ -225,7 +277,7 @@ export function solveChase(pz: ChasePuzzle): ChaseTable {
     const steps = slimeSteps(pz, s);
     if (steps.some((to) => eatenBy(s, to) >= 0)) continue; // it eats a friend: the kid lost that one
     slimeLive.push(i);
-    slimeNext[i] = steps.map((to) => indexOf(pz, { slime: to, friends: s.friends }));
+    slimeNext[i] = steps.map((to) => indexOf(pz, { ...s, slime: to }));
   }
   for (let changed = true; changed;) {
     changed = false;
@@ -274,7 +326,7 @@ export function slimeChoice(pz: ChasePuzzle, t: ChaseTable, s: ChaseState): numb
   const centerR = (pz.rows - 1) / 2;
   const centerC = (pz.cols - 1) / 2;
   const score = (to: number) => {
-    const v = t.kid[indexOf(pz, { slime: to, friends: s.friends })];
+    const v = t.kid[indexOf(pz, { ...s, slime: to })];
     const off = Math.hypot(Math.floor(to / pz.cols) - centerR, (to % pz.cols) - centerC);
     // Never caught first, then the longest chase, then toward the middle of the board.
     return (v === NEVER ? 10000 : v * 10) - off;
@@ -288,7 +340,7 @@ export function bestMove(pz: ChasePuzzle, t: ChaseTable, s: ChaseState): [number
   let bestV = Infinity;
   pz.kinds.forEach((_, f) => {
     for (const to of friendMoves(pz, s, f)) {
-      const v = t.slime[indexOf(pz, moveFriend(s, f, to))];
+      const v = t.slime[indexOf(pz, moveFriend(pz, s, f, to))];
       if (v !== NEVER && v < bestV) {
         bestV = v;
         best = [f, to];

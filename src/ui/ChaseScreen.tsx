@@ -6,16 +6,20 @@
 // bedtime. Checkmate: the magic flies and the slime pops. A friend left next to
 // the slime with nobody protecting it gets eaten, and a slime with nowhere to
 // go that is not hit sticks its tongue out; either way that move is undone.
+// A friend moved next to the slime that IS protected: the slime lunges and
+// bonks off the magic bubble its protector throws around it, as in bedtime.
+// Snacks are the slime's own; a friend that lands on one munches it.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import {
-  asMate, bestMove, eatenBy, friendMoves, friendsIn, moveFriend, mustParseChase, slimeChoice, solveChase, statusOf,
+  asMate, bestMove, eatenBy, friendMoves, friendsIn, hasSnack, moveFriend, mustParseChase, slimeChoice, snackAt, solveChase, statusOf,
   type ChaseState, type ChaseTable,
 } from '../core/chase.ts';
-import { beams as beamsOf } from '../core/mate.ts';
+import { beams as beamsOf, defenders, touchesKing } from '../core/mate.ts';
 import type { Beam } from '../core/mate.ts';
+import type { TreatKind } from '../content/worlds.ts';
 import type { Friend } from '../core/types.ts';
-import { AgainIcon, FriendArt, GoIcon, HandIcon, HomeIcon, PALETTE, RockArt } from './art.tsx';
+import { AgainIcon, FriendArt, GoIcon, HandIcon, HomeIcon, PALETTE, RockArt, TreatArt } from './art.tsx';
 import { Confetti } from './Confetti.tsx';
 import { HIGH_CONTRAST } from '../content/looks.ts';
 import { highContrast } from './senses.ts';
@@ -34,6 +38,18 @@ const SLIME_THINK_MS = 380;
 const BEAM_STAGGER_MS = 110;
 const BEAM_DRAW_MS = 380;
 const UNDO_MS = 1700;
+/** The protector's bubble, from the slime's lunge to the bubble fading (as in bedtime). */
+const THWART_MS = 1550;
+/** When the lunging slime meets the bubble. */
+const BONK_MS = 950;
+/** Snacks on the board, in order. */
+const SNACKS: readonly TreatKind[] = ['berry', 'cupcake', 'cookie'];
+
+const bitsIn = (mask: number) => {
+  let n = 0;
+  for (let m = mask; m; m &= m - 1) n++;
+  return n;
+};
 
 /** What the slime is doing right now. */
 type Act = 'none' | 'eat' | 'nyah' | 'zap' | 'hit' | 'pop';
@@ -63,6 +79,13 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
   const [hint, setHint] = useState<[number, number] | null>(null);
   const [idleKey, setIdleKey] = useState(0);
   const [said, setSaid] = useState('');
+  /** A protected friend next to the slime: the bubble its protector throws. */
+  const [reach, setReach] = useState<{ at: number; by: Friend } | null>(null);
+  const [bonked, setBonked] = useState(false);
+  /** The snack being munched right now. */
+  const [gulp, setGulp] = useState<number | null>(null);
+  /** Bumps when snacks come back (start over, or an undone move), so they pop in. */
+  const [round, setRound] = useState(0);
   const layer = useRef<HTMLDivElement>(null);
   const pressed = useRef<number | null>(null);
   const hinted = useRef(false);
@@ -111,13 +134,17 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
     setIdleKey((n) => n + 1);
   };
 
-  /** Back to the position before the kid's last move. */
-  const undo = (to: ChaseState) => {
+  /** Back to the position before the kid's last move (a munched snack comes back). */
+  const undo = (to: ChaseState, refill: boolean) => {
     setS(to);
     setAct('none');
     setEaten(null);
     setBusy(false);
     setSaid('');
+    if (refill) {
+      setGulp(null);
+      setRound((r) => r + 1);
+    }
     sfx.rewind();
   };
 
@@ -144,16 +171,33 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
 
   const move = (i: number, to: number) => {
     const before = s;
-    const after = moveFriend(s, i, to);
+    const after = moveFriend(pz, s, i, to);
+    const munched = snackAt(pz, s, to);
     setPicked(null);
     setHint(null);
     setPrev(before);
     setS(after);
     setBusy(true);
     sfx.hop(pz.kinds[i]);
+    if (munched >= 0) {
+      setGulp(munched);
+      later(() => sfx.munch(bitsIn(pz.start.snacks & ~after.snacks) - 1), SLIDE_MS - 60);
+    }
+    // Next to the slime and protected: the slime lunges, and bonks off the protector's bubble.
+    const m = asMate(pz, after);
+    const fr = friendsIn(pz, after);
+    const guards = touchesKing(m, to) ? defenders(m, fr, i) : [];
+    let wait = 0;
+    if (guards.length > 0) {
+      const t0 = SLIDE_MS + 60;
+      later(() => { setReach({ at: to, by: fr[guards[0]] }); sfx.zap(2); }, t0);
+      later(() => { setBonked(true); sfx.boing(); }, t0 + BONK_MS);
+      later(() => { setReach(null); setBonked(false); }, t0 + THWART_MS);
+      wait = THWART_MS + 100;
+    }
     const st = statusOf(pz, after);
     if (st === 'mate') {
-      later(() => win(after), SLIDE_MS + 150);
+      later(() => win(after), SLIDE_MS + 150 + wait);
       return;
     }
     if (st === 'stalemate') {
@@ -161,26 +205,26 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
         setAct('nyah');
         sfx.raspberry();
         setSaid('Stalemate: the slime is not hit, but cannot move.');
-      }, SLIDE_MS + 200);
-      later(() => undo(before), SLIDE_MS + 200 + UNDO_MS);
+      }, SLIDE_MS + 200 + wait);
+      later(() => undo(before, munched >= 0), SLIDE_MS + 200 + wait + UNDO_MS);
       return;
     }
     later(() => {
       const step = slimeChoice(pz, table(), after);
       if (step === null) return; // cannot happen: no steps is mate or stalemate
       const victim = eatenBy(after, step);
-      setS({ slime: step, friends: after.friends });
+      setS({ ...after, slime: step });
       if (victim >= 0) {
         setAct('eat');
         sfx.gobble();
         later(() => setEaten(victim), SLIDE_MS - 60);
         setSaid('The slime eats a friend nobody protects.');
-        later(() => undo(before), SLIDE_MS + UNDO_MS);
+        later(() => undo(before, munched >= 0), SLIDE_MS + UNDO_MS);
         return;
       }
       sfx.hop('king');
       later(() => setBusy(false), SLIDE_MS);
-    }, SLIDE_MS + SLIME_THINK_MS);
+    }, SLIDE_MS + SLIME_THINK_MS + wait);
   };
 
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -228,6 +272,12 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
     setBusy(false);
     setHint(null);
     setSaid('');
+    setReach(null);
+    setBonked(false);
+    if (s.snacks !== pz.start.snacks) {
+      setGulp(null);
+      setRound((r) => r + 1);
+    }
     sfx.rewind();
   };
 
@@ -240,7 +290,14 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
   if (act === 'nyah') mood = 'nyah';
   if (act === 'zap') mood = 'scared';
   if (act === 'hit') mood = 'hit';
-  const slimeAnim = act === 'nyah' ? 'nyah' : act === 'hit' ? 'flinch' : act === 'eat' ? 'dance' : 'bob';
+  if (reach) mood = bonked ? 'hit' : 'smug';
+  const slimeAnim = reach ? 'lunge' : act === 'nyah' ? 'nyah' : act === 'hit' ? 'flinch' : act === 'eat' ? 'dance' : 'bob';
+  const lunge = reach
+    ? {
+      '--lx': `${((reach.at % pz.cols) - (s.slime % pz.cols)) * 30}%`,
+      '--ly': `${(Math.floor(reach.at / pz.cols) - Math.floor(s.slime / pz.cols)) * 30}%`,
+    } as CSSProperties
+    : undefined;
   const hits = zap ? [...new Set(zap.beams.map((b) => b.to))] : [];
 
   return (
@@ -273,6 +330,22 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
               })}
             </div>
 
+            {pz.snacks.map((sq, k) => {
+              const eating = !hasSnack(s, k) && gulp === k;
+              if (!hasSnack(s, k) && !eating) return null;
+              return (
+                <div
+                  key={`t${round}-${k}`}
+                  className={eating ? 'treat gulp' : round > 0 ? 'treat pop-in' : 'treat'}
+                  style={{ ...cellStyle(sq), animationDelay: eating ? `${SLIDE_MS - 120}ms` : undefined }}
+                >
+                  <div className="treat-bob" style={{ animationDelay: `${(k * 173) % 900}ms` }}>
+                    <TreatArt kind={SNACKS[k % SNACKS.length]} className="fill" />
+                  </div>
+                </div>
+              );
+            })}
+
             <svg className="zap-layer" viewBox={`0 0 ${pz.cols * 100} ${pz.rows * 100}`} aria-hidden="true">
               {standing.map((b, i) => {
                 const f = friends[b.friend];
@@ -285,7 +358,7 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
 
             {act !== 'pop' && !won && (
               <div className={`friend chase-piece ${act === 'eat' ? 'on-top' : ''}`} style={cellStyle(s.slime)}>
-                <div key={`s-${act}`} className={`friend-body ${slimeAnim}`}>
+                <div key={`s-${act}-${slimeAnim}`} className={`friend-body ${slimeAnim}`} style={lunge}>
                   <SlimeArt mood={mood} className="fill" />
                 </div>
               </div>
@@ -310,9 +383,28 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
 
             {dots.map((pos) => (
               <div key={`d${pos}`} className="hop-spot" style={cellStyle(pos)}>
-                <div className="hop-dot" style={{ '--dot': PALETTE[pz.kinds[picked!]].fill, '--dot-dark': PALETTE[pz.kinds[picked!]].dark } as CSSProperties} />
+                <div
+                  className={snackAt(pz, s, pos) >= 0 ? 'hop-ring' : 'hop-dot'}
+                  style={{ '--dot': PALETTE[pz.kinds[picked!]].fill, '--dot-dark': PALETTE[pz.kinds[picked!]].dark } as CSSProperties}
+                />
               </div>
             ))}
+
+            {/* The protector's zap and bubble, over everyone: next-door squares would hide them. */}
+            {reach && (
+              <>
+                <svg className="zap-layer over" viewBox={`0 0 ${pz.cols * 100} ${pz.rows * 100}`} aria-hidden="true">
+                  <BeamArt p={mate} from={reach.by.at} to={reach.at} kind={reach.by.kind} delay={0} />
+                </svg>
+                <div
+                  key={`sh${reach.at}`}
+                  className="shield"
+                  style={{ ...cellStyle(reach.at), '--sh': PALETTE[reach.by.kind].dark, '--shf': PALETTE[reach.by.kind].fill } as CSSProperties}
+                >
+                  <div className="shield-bubble" />
+                </div>
+              </>
+            )}
 
             {(act === 'hit' || act === 'pop') && hits.map((pos) => (
               <div key={`h${pos}`} className={`hit-spark ${pos === s.slime ? 'on-slime' : ''}`} style={cellStyle(pos)}>

@@ -294,6 +294,14 @@ recolored as it is drawn, so the traced art is untouched).
   board), so the slime always runs the longest way and the hint hand knows the quickest win. The
   puzzles climb from a one-move finish to six moves on a 6x6 board; tests prove each wins in exactly
   the moves it says, against every slime reply.
+  **2026-11-30:** snacks (`*`) are the slime's own: it never steps on one and they block lines; a friend
+  that lands on one munches it (a capture, so a real game could reach every chase win). Four snack
+  levels sit in the climb (12 in all); a test proves each needs its bite to win as quickly as it says.
+  A friend moved next to the slime that is protected gets the protector's bubble, and the slime bonks
+  off it, as in bedtime. Each snack doubles the endgame table, so a board over 125,000 positions is
+  refused (5x5 with two friends takes three snacks; 6x6 with two friends takes one). Why snacks went
+  into chase and not bedtime: a dropped friend did not move from anywhere, so eating on landing would
+  not make an impossible bedtime finish a real one (John, 2026-11-30: either place is fine).
 - **A slime boss for each friend world** (`#/lab/boss`, `src/content/bosses.ts`): a bedtime puzzle with
   a crowned slime that only that world's friend can finish (three rooks, two bishops, a wall of four
   pawns...). The king cannot catch a slime alone, so his boss has a rook already zapping it and the
