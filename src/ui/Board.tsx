@@ -38,6 +38,12 @@ export interface BoardProps {
   rings?: readonly number[];
   /** Every friend drawn in these colors instead of its own (dressed up as a real piece). */
   dress?: { fill: string; dark: string } | null;
+  /**
+   * Friends the kid could move right now. With two or more there is a choice, so it shows: while
+   * none is picked they take turns hopping up ("me!"), and once one is picked the others keep a
+   * faint glow at their feet.
+   */
+  choose?: readonly number[];
   onPress: (pos: number) => void;
   onRelease: (pos: number) => void;
 }
@@ -109,6 +115,11 @@ export function Board(props: BoardProps) {
     if (e.pointerId === active.current) active.current = null;
   };
 
+  const choose = props.choose && props.choose.length > 1 ? props.choose : [];
+  const pickCue = (i: number): PickCue | null => {
+    if (!choose.includes(i) || i === selected) return null;
+    return selected === null ? { call: true, delay: Math.round((choose.indexOf(i) * CALL_MS) / choose.length) } : { call: false, delay: 0 };
+  };
   const dotColor = selected !== null && state.friends[selected] ? PALETTE[state.friends[selected].kind] : PALETTE.king;
   const treatSquares = new Set(puzzle.treats.filter((_, i) => (state.left >> i) & 1));
 
@@ -176,6 +187,7 @@ export function Board(props: BoardProps) {
             mood={mood}
             rewind={props.motion === 'rewind'}
             poke={i === selected ? props.pokeKey : 0}
+            cue={pickCue(i)}
           />
         ))}
 
@@ -190,6 +202,12 @@ export function Board(props: BoardProps) {
   );
 }
 
+/** One round of "me!" hops: each friend that could move takes its turn inside it. */
+const CALL_MS = 2000;
+
+/** A friend that could be picked: calling ("me!", hopping in turn) or just glowing faintly. */
+type PickCue = { call: boolean; delay: number };
+
 function FriendToken(props: {
   friend: Friend;
   cols: number;
@@ -199,8 +217,9 @@ function FriendToken(props: {
   mood: FriendMood;
   rewind: boolean;
   poke: number;
+  cue: PickCue | null;
 }) {
-  const { friend, cols, rewind } = props;
+  const { friend, cols, rewind, cue } = props;
   const outer = useRef<HTMLDivElement>(null);
   const lastAt = useRef(friend.at);
   // The pawn should travel as a pawn and only become a queen once it lands.
@@ -234,11 +253,18 @@ function FriendToken(props: {
     return () => clearTimeout(t);
   }, [friend.kind, shownKind, rewind]);
 
-  const moodClass = props.mood === 'dance' ? 'dance' : props.mood === 'confused' ? 'confused' : props.selected ? 'bob' : '';
+  const calm = props.mood === 'idle';
+  const moodClass = !calm ? (props.mood === 'dance' ? 'dance' : 'confused') : props.selected ? 'bob' : cue?.call ? 'pickme' : '';
+  const glow = props.selected ? 'friend-glow' : calm && cue ? (cue.call ? 'friend-glow call' : 'friend-glow faint') : null;
+  const delay = calm && cue?.call ? `${cue.delay}ms` : undefined;
   return (
     <div ref={outer} className="friend" style={props.style}>
-      {props.selected && <div className="friend-glow" style={{ background: PALETTE[shownKind].fill }} />}
-      <div key={`${props.poke}-${moodClass}`} className={`friend-body ${moodClass} ${props.poke ? 'poke' : ''}`}>
+      {glow && <div className={glow} style={{ background: PALETTE[shownKind].fill, animationDelay: delay }} />}
+      <div
+        key={`${props.poke}-${moodClass}`}
+        className={`friend-body ${moodClass} ${props.poke ? 'poke' : ''}`}
+        style={{ animationDelay: delay }}
+      >
         <FriendArt kind={shownKind} mood={props.mood === 'dance' ? 'wow' : 'happy'} colors={props.dress ?? undefined} className="fill" />
       </div>
       {sparkle > 0 && <Sparkles key={sparkle} delay={0} big />}

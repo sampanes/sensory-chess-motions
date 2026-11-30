@@ -201,6 +201,15 @@ same green bubble, now 24 puzzles in three sets of eight, shown as three blocks 
 Candidates came from a random search (kept only when a capture is required) and were then cut down
 to clean boards by hand. Still open for these two: kid testing.
 
+**Status (2026-11-30):** two fixes from John watching tiptoe. The hint hand there (and in the pawn
+walk) waits until the kid has missed three times: woken a guard, hit a dead end, or lost a race.
+After that it comes after a quiet spell, and soon after each further miss; the first puzzle of a set
+no longer brings it early. And when two or more friends could move, none is picked for the kid:
+they take turns hopping up with a glow at their feet until one is tapped, and the others keep a
+faint glow after that (`choose` on `src/ui/Board.tsx`). With only one friend that can move, it is
+picked as before. The choice cue is on every tap-to-hop board (friend worlds, today's puzzle,
+tiptoe, the pawn walk, and the crossing and chase in the lab); the other modes keep their hint timing.
+
 **Status (2026-11-06):** walk the pawn home graduated from the lab to its own always-open home
 bubble (the blue one, `#/pawn`), 8 puzzles in
 `src/content/pawnwalk.ts`, same engine as tiptoe (`src/core/sneak.ts`, goal `home`). The pawn

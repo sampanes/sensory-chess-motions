@@ -283,6 +283,9 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
 
   const contrast = highContrast() ? HIGH_CONTRAST : null;
   const dots = picked !== null && !busy ? friendMoves(pz, s, picked) : [];
+  // Two friends that could move: until one is picked they hop "me!" in turn (as on the Board).
+  const movers = busy || won ? [] : friends.flatMap((_, i) => (friendMoves(pz, s, i).length > 0 ? [i] : []));
+  const cueOf = (i: number) => (movers.length < 2 || !movers.includes(i) || picked === i ? null : picked === null ? 'call' : 'faint');
   const standing = !busy && !won ? beamsOf(mate, friends) : [];
   const standingSparks = [...new Set(standing.map((b) => b.to))];
   let mood: SlimeMood = status === 'check' ? 'scared' : 'idle';
@@ -373,13 +376,21 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
               </div>
             )}
 
-            {friends.map((f, i) => (
-              <div key={`f${i}`} className={`friend chase-piece ${eaten === i ? 'slimed' : ''}`} style={cellStyle(f.at)}>
-                <div className={`friend-body ${won ? 'dance' : picked === i ? 'bob chase-picked' : ''}`}>
-                  <FriendArt kind={f.kind} mood={won ? 'wow' : 'happy'} className="fill" />
+            {friends.map((f, i) => {
+              const cue = cueOf(i);
+              const delay = cue === 'call' ? `${Math.round((movers.indexOf(i) * 2000) / movers.length)}ms` : undefined;
+              return (
+                <div key={`f${i}`} className={`friend chase-piece ${eaten === i ? 'slimed' : ''}`} style={cellStyle(f.at)}>
+                  {cue && <div className={`friend-glow ${cue}`} style={{ background: PALETTE[f.kind].fill, animationDelay: delay }} />}
+                  <div
+                    className={`friend-body ${won ? 'dance' : picked === i ? 'bob chase-picked' : cue === 'call' ? 'pickme' : ''}`}
+                    style={{ animationDelay: delay }}
+                  >
+                    <FriendArt kind={f.kind} mood={won ? 'wow' : 'happy'} className="fill" />
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
 
             {dots.map((pos) => (
               <div key={`d${pos}`} className="hop-spot" style={cellStyle(pos)}>

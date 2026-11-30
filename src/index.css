@@ -184,6 +184,11 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
 .friend-body.bob.poke { animation: poke 0.36s ease-out, bob 1.6s 0.36s ease-in-out infinite; }
 .friend-body.confused { animation: confused 0.9s ease-in-out; }
 .friend-body.dance { animation: dance 0.7s ease-in-out infinite; }
+/* Two or more friends could move: none picked yet, so they take turns hopping up ("me!")
+   with a glow at their feet; once one is picked, the others keep a faint glow. */
+.friend-body.pickme { animation: pickme 2s ease-in-out infinite; }
+.friend-glow.call { left: 2%; right: 2%; height: 30%; animation: call-glow 2s ease-in-out infinite; }
+.friend-glow.faint { animation: none; opacity: 0.35; }
 .friend-glow {
   position: absolute;
   left: 12%;
@@ -788,6 +793,14 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
 
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6%); } }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5%); } }
+@keyframes pickme {
+  0%, 36%, 100% { transform: translateY(0) scale(1, 1); }
+  6% { transform: translateY(0) scale(1.08, 0.9); }
+  15% { transform: translateY(-18%) scale(0.96, 1.06); }
+  24% { transform: translateY(0) scale(1.06, 0.94); }
+  30% { transform: translateY(-4%) scale(1, 1); }
+}
+@keyframes call-glow { 0%, 36%, 100% { opacity: 0.45; transform: scale(0.85); } 15% { opacity: 1; transform: scale(1.1); } }
 @keyframes glow { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.85; } }
 @keyframes poke {
   0% { transform: translateY(0) scale(1, 1); }

@@ -48,7 +48,8 @@ export function CrossScreen({ grid, spots, steps = false, eagerHint, top, onNext
   const later = useTimers();
   const puzzle = useMemo(() => mustParseCross(grid), [grid]);
   const [game, setGame] = useState<GameState>(() => crossStart(puzzle));
-  const [selected, setSelected] = useState(0);
+  /** The friend the kid picked (null: none yet). See `sel` for the one actually in hand. */
+  const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [won, setWon] = useState(false);
   const [showGo, setShowGo] = useState(false);
@@ -61,11 +62,18 @@ export function CrossScreen({ grid, spots, steps = false, eagerHint, top, onNext
   const [pokeKey, setPokeKey] = useState(0);
   const [shake, setShake] = useState<{ pos: number; key: number } | null>(null);
 
-  const hops = useMemo(
-    () => (busy || won || !game.friends[selected] ? [] : crossHops(puzzle, game, selected)),
-    [busy, won, puzzle, game, selected],
+  // Friends with somewhere to go. Only one: it is in hand already. Two or more: the kid picks
+  // (they hop "me!" in turn until one is tapped).
+  const movers = useMemo(
+    () => game.friends.flatMap((_, i) => (crossHops(puzzle, game, i).length > 0 ? [i] : [])),
+    [puzzle, game],
   );
-  const picked = game.friends[selected];
+  const sel = selected !== null && movers.includes(selected) ? selected : movers.length === 1 ? movers[0] : null;
+  const hops = useMemo(
+    () => (busy || won || sel === null ? [] : crossHops(puzzle, game, sel)),
+    [busy, won, puzzle, game, sel],
+  );
+  const picked = sel === null ? undefined : game.friends[sel];
   const reachable = useMemo(
     () => (spots && picked && !won ? reachSteps(puzzle, picked.kind, picked.at) : null),
     [spots, picked, won, puzzle],
@@ -77,10 +85,10 @@ export function CrossScreen({ grid, spots, steps = false, eagerHint, top, onNext
       const res = solveCross(puzzle, game);
       if (res.status !== 'solved' || res.moves.length === 0) return;
       const m = res.moves[0];
-      setHint(m.friend === selected ? m.to : game.friends[m.friend].at);
+      setHint(m.friend === sel ? m.to : game.friends[m.friend].at);
     }, eagerHint ? EAGER_HINT_MS : HINT_MS);
     return () => window.clearTimeout(t);
-  }, [won, busy, eagerHint, puzzle, game, selected, idleKey]);
+  }, [won, busy, eagerHint, puzzle, game, sel, idleKey]);
 
   const distance = (a: number, b: number) =>
     Math.max(Math.abs((a % puzzle.cols) - (b % puzzle.cols)), Math.abs(Math.floor(a / puzzle.cols) - Math.floor(b / puzzle.cols)));
@@ -122,7 +130,7 @@ export function CrossScreen({ grid, spots, steps = false, eagerHint, top, onNext
     setMood('idle');
     setMotion('rewind');
     setGame(crossStart(puzzle));
-    setSelected(0);
+    setSelected(null);
     setHint(null);
     setRound((n) => n + 1);
     setBusy(true);
@@ -154,8 +162,8 @@ export function CrossScreen({ grid, spots, steps = false, eagerHint, top, onNext
       sfx.select(game.friends[fi].kind);
       return;
     }
-    if (hops.includes(pos)) {
-      move(selected, pos);
+    if (sel !== null && hops.includes(pos)) {
+      move(sel, pos);
       return;
     }
     setNudgeKey((n) => n + 1);
@@ -182,7 +190,7 @@ export function CrossScreen({ grid, spots, steps = false, eagerHint, top, onNext
             className={`home-spot ${filled ? 'filled' : ''} ${say} ${shaking ? 'shake' : ''}`}
             style={cell(h)}
           >
-            {say === 'yes' && <FriendArt key={`${selected}${picked.kind}`} kind={picked.kind} mood="sleepy" className="home-ghost" />}
+            {say === 'yes' && picked && <FriendArt key={`${sel}${picked.kind}`} kind={picked.kind} mood="sleepy" className="home-ghost" />}
             {say === 'yes' && steps && <Prints count={reachable!.get(h) ?? 0} />}
           </div>
         );
@@ -207,7 +215,8 @@ export function CrossScreen({ grid, spots, steps = false, eagerHint, top, onNext
           puzzle={puzzle}
           state={game}
           treat="berry"
-          selected={selected}
+          selected={sel}
+          choose={busy || won ? undefined : movers}
           hops={hops}
           hint={hint}
           mood={mood}

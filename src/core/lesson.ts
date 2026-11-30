@@ -41,6 +41,6 @@ export function lessonShowsSpots(lesson: Lesson): boolean {
  * Where the hand points: at the friend who should move while the kid has not
  * tapped it yet (or when another friend is picked), otherwise at its next square.
  */
-export function lessonHint(lesson: Lesson, selected: number, move: { friend: number; to: number }, friendAt: number): number {
+export function lessonHint(lesson: Lesson, selected: number | null, move: { friend: number; to: number }, friendAt: number): number {
   return lesson === 'tap' || move.friend !== selected ? friendAt : move.to;
 }

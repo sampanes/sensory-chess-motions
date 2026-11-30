@@ -52,7 +52,8 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
   }, [look]);
   useEffect(() => () => setMusic(PLAIN_MUSIC), []);
   const [game, setGame] = useState(() => startState(puzzle));
-  const [selected, setSelected] = useState(0);
+  /** The friend the kid picked (null: none yet). See `sel` for the one actually in hand. */
+  const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [won, setWon] = useState(false);
   const [showGo, setShowGo] = useState(false);
@@ -84,9 +85,16 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
     return res;
   };
 
+  // Friends with somewhere to go. Only one: it is in hand already. Two or more: the kid picks
+  // (they hop "me!" in turn until one is tapped).
+  const movers = useMemo(
+    () => game.friends.flatMap((_, i) => (hopsFor(puzzle, game, i).length > 0 ? [i] : [])),
+    [puzzle, game],
+  );
+  const sel = selected !== null && movers.includes(selected) ? selected : movers.length === 1 ? movers[0] : null;
   const hops = useMemo(
-    () => (busy || won || !game.friends[selected] ? [] : hopsFor(puzzle, game, selected)),
-    [busy, won, puzzle, game, selected],
+    () => (busy || won || sel === null ? [] : hopsFor(puzzle, game, sel)),
+    [busy, won, puzzle, game, sel],
   );
 
   // Idle hint: after a quiet spell, a hand taps the next square of a shortest
@@ -99,10 +107,10 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
       if (res.status !== 'solved' || res.moves.length === 0) return;
       const m = res.moves[0];
       hinted.current = true;
-      setHint(lessonHint(lesson, selected, m, game.friends[m.friend].at));
+      setHint(lessonHint(lesson, sel, m, game.friends[m.friend].at));
     }, wait);
     return () => window.clearTimeout(t);
-  }, [won, busy, hintSoon, eagerHint, lesson, puzzle, game, selected, idleKey]);
+  }, [won, busy, hintSoon, eagerHint, lesson, puzzle, game, sel, idleKey]);
 
   const eatenSoFar = puzzle.treats.length - popCount(game.left);
 
@@ -162,7 +170,7 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
     setMood('idle');
     setMotion('rewind');
     setGame(startState(puzzle));
-    setSelected(0);
+    setSelected(null);
     setGulp(null);
     setHint(null);
     setRound((n) => n + 1);
@@ -205,8 +213,8 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
       return;
     }
     dragFrom.current = null;
-    if (hops.includes(pos)) {
-      move(selected, pos);
+    if (sel !== null && hops.includes(pos)) {
+      move(sel, pos);
       return;
     }
     setNudgeKey((n) => n + 1);
@@ -239,7 +247,8 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
           state={game}
           treat={look.treat}
           theme={look.board}
-          selected={selected}
+          selected={sel}
+          choose={busy || won ? undefined : movers}
           hops={lessonShowsSpots(lesson) ? hops : NO_HOPS}
           hint={hint}
           mood={mood}
