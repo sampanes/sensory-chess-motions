@@ -1,4 +1,4 @@
-// Set up the board (lab prototype, #/lab/setup): the levels build a real
+// Set up the board (#/setup): the levels build a real
 // starting position one kind at a time, from the corners in. Rules are in
 // src/core/setup.ts; tests/setup.test.ts checks every level can be finished.
 

@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { BEDTIME_LEVELS } from '../content/bedtime.ts';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
+import { BOSS_LEVELS } from '../content/bosses.ts';
 import { PAWN_LEVELS, PAWN_SKY } from '../content/pawnwalk.ts';
+import { SETUP_LEVELS, SETUP_SKY } from '../content/setup.ts';
 import { TIPTOE_LEVELS, TIPTOE_SKY } from '../content/tiptoe.ts';
 import { WORLDS, type World } from '../content/worlds.ts';
 import { doneCount, isWorldOpen, needsFriendIntro, type Progress } from '../core/progress.ts';
 import { FriendArt, GearIcon, GRUMPY, HomeIcon, StarIcon, SunIcon } from './art.tsx';
+import { SetupPicture } from './SetupScreen.tsx';
 import { SlimeArt } from './slime.tsx';
 import { sfx, wakeAudio } from './sound.ts';
 import { today, type Today } from './today.ts';
@@ -21,13 +24,15 @@ function worldStates(progress: Progress) {
   return { open, suggested, waking };
 }
 
-export function Home({ progress, onFriends, onBedtime, onToday, onTiptoe, onPawn, onGrownUps }: {
+export function Home({ progress, onFriends, onBedtime, onToday, onTiptoe, onPawn, onSetup, onBosses, onGrownUps }: {
   progress: Progress;
   onFriends: () => void;
   onBedtime: () => void;
   onToday: () => void;
   onTiptoe: () => void;
   onPawn: () => void;
+  onSetup: () => void;
+  onBosses: () => void;
   onGrownUps: () => void;
 }) {
   return (
@@ -36,12 +41,36 @@ export function Home({ progress, onFriends, onBedtime, onToday, onTiptoe, onPawn
       <div className="world-grid">
         <FriendsFolder progress={progress} onOpen={onFriends} />
         <BedtimeBubble done={BEDTIME_LEVELS.filter((l) => progress.done.includes(l.id)).length} onOpen={onBedtime} />
+        <PuzzleBubble label="Set up the board" sky={SETUP_SKY} levels={SETUP_LEVELS} done={progress.done} onOpen={onSetup}>
+          <SetupPicture />
+        </PuzzleBubble>
+        <PuzzleBubble label="Slime bosses" sky={BEDTIME_SKY} levels={BOSS_LEVELS} done={progress.done} onOpen={onBosses}>
+          <SlimeArt crown className="bubble-friend" />
+        </PuzzleBubble>
         <TiptoeBubble done={TIPTOE_LEVELS.filter((l) => progress.done.includes(l.id)).length} onOpen={onTiptoe} />
         <PawnBubble done={PAWN_LEVELS.filter((l) => progress.done.includes(l.id)).length} onOpen={onPawn} />
         <TodayBubble progress={progress} onOpen={onToday} />
       </div>
       <HoldButton onHeld={onGrownUps} />
     </div>
+  );
+}
+
+function PuzzleBubble({ label, sky, levels, done, onOpen, children }: {
+  label: string;
+  sky: string;
+  levels: readonly { id: string }[];
+  done: readonly string[];
+  onOpen: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button className="world-bubble" aria-label={label} onClick={() => { wakeAudio(); sfx.tap(); onOpen(); }}>
+      <div className="bubble" style={{ background: sky }}>{children}</div>
+      <div className="bubble-stars">
+        {levels.map(({ id }) => <StarIcon key={id} filled={done.includes(id)} className="mini-star" />)}
+      </div>
+    </button>
   );
 }
 

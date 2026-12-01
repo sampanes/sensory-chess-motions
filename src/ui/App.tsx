@@ -3,12 +3,15 @@
 //   #/friends       the friends folder: every friend world
 //   #/w/rook        a friend's puzzles
 //   #/w/rook/3      puzzle 3 of that friend
+//   #/w/rook/boss   a friend's world finale
 //   #/bed           bedtime puzzles with the slime (always open)
 //   #/bed/2         bedtime puzzle 2
 //   #/today         today's puzzle (always open, new every day)
 //   #/tiptoe        tiptoe puzzles: sneak past sleepy guards (always open)
 //   #/tiptoe/2      tiptoe puzzle 2
 //   #/pawn          walk the pawn home (always open), #/pawn/2 = puzzle 2
+//   #/setup         set up the board (always open), #/setup/2 = puzzle 2
+//   #/boss          slime boss picker (always open), #/boss/rook = the rook's boss
 //   #/lab           the lab: prototypes of new ideas, now the team crossing (#/lab/3/spots = puzzle 3, a variant)
 //   #/lab/setup     the lab's second prototype: set up a real board (#/lab/setup/4/copy = puzzle 4, a variant)
 //   #/lab/slime     bedtime's slime, both variants (#/lab/slime/5/glow = puzzle 5, glow); beams is the real one
@@ -17,11 +20,14 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
+import { BOSS_LEVELS } from '../content/bosses.ts';
 import { firstBoard } from '../content/looks.ts';
+import { SETUP_LEVELS, SETUP_SKY } from '../content/setup.ts';
 import { WORLDS } from '../content/worlds.ts';
 import { firstLesson, type Lesson } from '../core/lesson.ts';
-import { markFinished, markWorldMet, needsFriendIntro } from '../core/progress.ts';
+import { markDone, markFinished, markWorldMet, needsFriendIntro } from '../core/progress.ts';
 import { mustParse } from '../core/puzzle.ts';
+import { makeSetup } from '../core/setup.ts';
 import { StarIcon, SunIcon } from './art.tsx';
 import { BedtimeWorld } from './BedtimeWorld.tsx';
 import { GrownUps } from './GrownUps.tsx';
@@ -34,9 +40,12 @@ import { TiptoeScreen } from './TiptoeScreen.tsx';
 import { TiptoeWorld } from './TiptoeWorld.tsx';
 import { MeetFriend } from './MeetFriend.tsx';
 import { PlayScreen } from './PlayScreen.tsx';
+import { PuzzlePicker } from './PuzzlePicker.tsx';
+import { SetupPicture, SetupScreen } from './SetupScreen.tsx';
+import { SlimeArt } from './slime.tsx';
 import { today, TODAY_SKY } from './today.ts';
 import { useProgress, WORLD_LEVEL_IDS } from './useProgress.ts';
-import { WorldScreen } from './WorldScreen.tsx';
+import { BossPicture, WorldScreen } from './WorldScreen.tsx';
 import type { LabVariant, SetupVariant } from './LabScreen.tsx';
 import { SlimeScreen, type SlimeVariant } from './SlimeScreen.tsx';
 import { SNEAK_MODES, PAWN_MODE, type SneakMode } from './sneakModes.tsx';
@@ -51,6 +60,10 @@ type Route =
   | { screen: 'today' }
   | { screen: 'sneakWorld'; mode: SneakMode }
   | { screen: 'sneak'; mode: SneakMode; li: number }
+  | { screen: 'setupWorld' }
+  | { screen: 'setup'; li: number }
+  | { screen: 'bossWorld' }
+  | { screen: 'boss'; li: number; fromWorld: boolean }
   | { screen: 'lab'; li: number; variant: LabVariant }
   | { screen: 'labSetup'; li: number; variant: SetupVariant }
   | { screen: 'labSlime'; li: number; variant: SlimeVariant }
@@ -65,6 +78,16 @@ function parseHash(hash: string): Route {
     const mode = SNEAK_MODES[sneak[1] as 'tiptoe' | 'pawn'];
     const li = sneak[2] ? Number(sneak[2]) - 1 : -1;
     return li >= 0 && li < mode.levels.length ? { screen: 'sneak', mode, li } : { screen: 'sneakWorld', mode };
+  }
+  const mainSetup = /^#\/setup(?:\/(\d+))?$/.exec(hash);
+  if (mainSetup) {
+    const li = Number(mainSetup[1]) - 1;
+    return li >= 0 && li < SETUP_LEVELS.length ? { screen: 'setup', li } : { screen: 'setupWorld' };
+  }
+  const mainBoss = /^#\/boss(?:\/([a-z]+))?$/.exec(hash);
+  if (mainBoss) {
+    const li = BOSS_LEVELS.findIndex((level) => level.world === mainBoss[1]);
+    return li >= 0 ? { screen: 'boss', li, fromWorld: false } : { screen: 'bossWorld' };
   }
   const setup = /^#\/lab\/setup(?:\/(\d+))?(?:\/(ghosts|copy))?$/.exec(hash);
   if (setup) {
@@ -92,11 +115,13 @@ function parseHash(hash: string): Route {
     const li = bed[1] ? Number(bed[1]) - 1 : -1;
     return li >= 0 && li < BEDTIME_LEVELS.length ? { screen: 'bed', li } : { screen: 'bedtime' };
   }
-  const m = /^#\/w\/([a-z]+)(?:\/(\d+))?$/.exec(hash);
-  const wi = m ? WORLDS.findIndex((w) => w.id === m[1]) : -1;
+  const m = /^#\/w\/([a-z]+)(?:\/(\d+|boss))?$/.exec(hash);
+  if (!m) return { screen: 'home' };
+  const wi = WORLDS.findIndex((w) => w.id === m[1]);
   if (wi < 0) return { screen: 'home' };
-  if (!m![2]) return { screen: 'world', wi };
-  const li = Number(m![2]) - 1;
+  if (m[2] === 'boss') return { screen: 'boss', li: wi, fromWorld: true };
+  if (!m[2]) return { screen: 'world', wi };
+  const li = Number(m[2]) - 1;
   if (li < 0 || li >= WORLDS[wi].levels.length) return { screen: 'world', wi };
   return { screen: 'play', wi, li };
 }
@@ -116,6 +141,80 @@ export function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  if (route.screen === 'setupWorld') {
+    return (
+      <PuzzlePicker
+        sky={SETUP_SKY}
+        hero={<SetupPicture />}
+        levels={SETUP_LEVELS.map((level, i) => {
+          const { fixed, loose } = makeSetup(level, i + 1);
+          return { id: level.id, label: `Set up the board puzzle ${i + 1}`, picture: <SetupPicture pieces={[...fixed, ...loose]} /> };
+        })}
+        done={progress.done}
+        onPlay={(li) => go(`#/setup/${li + 1}`)}
+        onHome={() => go('#/')}
+      />
+    );
+  }
+
+  if (route.screen === 'setup') {
+    const { li } = route;
+    const level = SETUP_LEVELS[li];
+    return (
+      <SetupScreen
+        key={level.id}
+        level={level}
+        seed={li + 1}
+        ghosts
+        sky={SETUP_SKY}
+        eagerHint={li === 0}
+        top={SETUP_LEVELS.map((l, i) => (
+          <StarIcon key={l.id} filled={progress.done.includes(l.id)} className={i === li ? 'dot-star current' : 'dot-star'} />
+        ))}
+        onWin={() => update((p) => markDone(p, level.id))}
+        onNext={() => go(li === SETUP_LEVELS.length - 1 ? '#/setup' : `#/setup/${li + 2}`, true)}
+        onHome={() => go('#/setup')}
+      />
+    );
+  }
+
+  if (route.screen === 'bossWorld') {
+    return (
+      <PuzzlePicker
+        sky={BEDTIME_SKY}
+        hero={<SlimeArt crown className="hero-friend" />}
+        levels={BOSS_LEVELS.map((level, i) => ({
+          id: level.id,
+          label: `${level.world} slime boss`,
+          picture: <BossPicture world={WORLDS[i]} />,
+        }))}
+        done={progress.done}
+        onPlay={(li) => go(`#/boss/${BOSS_LEVELS[li].world}`)}
+        onHome={() => go('#/')}
+      />
+    );
+  }
+
+  if (route.screen === 'boss') {
+    const { li, fromWorld } = route;
+    const level = BOSS_LEVELS[li];
+    const next = BOSS_LEVELS[li + 1];
+    return (
+      <SlimeScreen
+        key={level.id}
+        grid={level.grid}
+        tray={level.tray}
+        sky={WORLDS[li].sky}
+        variant="beams"
+        boss
+        top={<StarIcon filled={progress.done.includes(level.id)} className="dot-star current" />}
+        onWin={(own) => update((p) => markFinished(p, level.id, own))}
+        onNext={() => go(fromWorld ? '#/friends' : next ? `#/boss/${next.world}` : '#/boss', true)}
+        onHome={() => go(fromWorld ? `#/w/${level.world}` : '#/boss')}
+      />
+    );
+  }
 
   if (route.screen === 'bedtime') {
     return <BedtimeWorld progress={progress} onPlay={(li) => go(`#/bed/${li + 1}`)} onHome={() => go('#/')} />;
@@ -218,7 +317,9 @@ export function App() {
         world={w}
         worldIndex={route.wi}
         progress={progress}
+        boss={BOSS_LEVELS[route.wi]}
         onPlay={(li) => go(`#/w/${w.id}/${li + 1}`)}
+        onBoss={() => go(`#/w/${w.id}/boss`)}
         onHome={() => go('#/friends')}
       />
     );
@@ -237,6 +338,8 @@ export function App() {
         onToday={() => go('#/today')}
         onTiptoe={() => go('#/tiptoe')}
         onPawn={() => go(`#/${PAWN_MODE.path}`)}
+        onSetup={() => go('#/setup')}
+        onBosses={() => go('#/boss')}
         onGrownUps={() => setGrownUps(true)}
       />
       {grownUps && <GrownUps progress={progress} update={update} onClose={() => setGrownUps(false)} />}
@@ -265,7 +368,7 @@ function Level({ wi, li, progress, lesson, onDone }: { wi: number; li: number; p
       lesson={lesson}
       dots={dots}
       onWin={(own) => onDone(level.id, own)}
-      onNext={() => go(last ? '#/friends' : `#/w/${world.id}/${li + 2}`, true)}
+      onNext={() => go(last ? `#/w/${world.id}/boss` : `#/w/${world.id}/${li + 2}`, true)}
       onHome={() => go(`#/w/${world.id}`)}
     />
   );

@@ -1,20 +1,36 @@
 import { useState } from 'react';
+import type { BossLevel } from '../content/bosses.ts';
 import type { World } from '../content/worlds.ts';
 import { isLevelOpen, type Progress } from '../core/progress.ts';
 import { FriendArt, HomeIcon, StarIcon } from './art.tsx';
 import { MiniBoard } from './MiniBoard.tsx';
+import { SlimeArt } from './slime.tsx';
 import { sfx, wakeAudio } from './sound.ts';
 import { WORLD_LEVEL_IDS } from './useProgress.ts';
 
-export function WorldScreen({ world, worldIndex, progress, onPlay, onHome }: {
+export function BossPicture({ world }: { world: World }) {
+  return (
+    <div className="boss-picture" style={{ background: world.sky }} aria-hidden="true">
+      <div className="boss-friends">
+        {world.faces.map((kind) => <FriendArt key={kind} kind={kind} className="fill" />)}
+      </div>
+      <SlimeArt crown className="fill" />
+    </div>
+  );
+}
+
+export function WorldScreen({ world, worldIndex, progress, boss, onPlay, onBoss, onHome }: {
   world: World;
   worldIndex: number;
   progress: Progress;
+  boss: BossLevel;
   onPlay: (levelIndex: number) => void;
+  onBoss: () => void;
   onHome: () => void;
 }) {
   const open = world.levels.map((_, li) => isLevelOpen(progress, WORLD_LEVEL_IDS, worldIndex, li));
   const next = world.levels.findIndex((l, li) => open[li] && !progress.done.includes(l.id));
+  const bossDone = progress.done.includes(boss.id);
   const [wiggle, setWiggle] = useState<{ li: number; n: number } | null>(null);
 
   const tap = (li: number) => {
@@ -55,6 +71,14 @@ export function WorldScreen({ world, worldIndex, progress, onPlay, onHome }: {
             </button>
           );
         })}
+        <button
+          className={`level-tile ${next === -1 && !bossDone ? 'suggest' : ''}`}
+          onClick={() => { wakeAudio(); sfx.tap(); onBoss(); }}
+          aria-label={`Slime boss${bossDone ? ', done' : ''}`}
+        >
+          <BossPicture world={world} />
+          {bossDone && <StarIcon className="tile-star" />}
+        </button>
       </div>
     </div>
   );

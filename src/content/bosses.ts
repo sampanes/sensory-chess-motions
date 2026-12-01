@@ -1,4 +1,4 @@
-// A slime boss for each friend world (#/lab/boss): one bedtime puzzle that only
+// A slime boss for each friend world (#/boss): one bedtime puzzle that only
 // that world's friend can finish. Grid legend is in src/core/mate.ts.
 // tests/chase.test.ts proves each one can be finished.
 //

@@ -311,10 +311,11 @@ recolored as it is drawn, so the traced art is untouched).
   refused (5x5 with two friends takes three snacks; 6x6 with two friends takes one). Why snacks went
   into chase and not bedtime: a dropped friend did not move from anywhere, so eating on landing would
   not make an impossible bedtime finish a real one (John, 2026-11-30: either place is fine).
-- **A slime boss for each friend world** (`#/lab/boss`, `src/content/bosses.ts`): a bedtime puzzle with
+- **A slime boss for each friend world** (`#/boss`, `src/content/bosses.ts`): a bedtime puzzle with
   a crowned slime that only that world's friend can finish (three rooks, two bishops, a wall of four
   pawns...). The king cannot catch a slime alone, so his boss has a rook already zapping it and the
-  king closes the gaps. Not yet at the end of the worlds: that waits on John's verdict.
+  king closes the gaps. The crowned slime on the home screen opens all seven bosses. Each boss
+  also sits at the end of its friend world's picker and follows the last treat puzzle.
 
 Considered, not built: a sticker book (John 2026-11-24: worried that churn and saved progress being
 lost, or stickers a kid does not remember earning after a month away, would confuse more than help).
@@ -360,16 +361,14 @@ a table of game words against chess words (shooing a guard = capturing, tucking 
 checkmate). It also says what the game does not teach yet. The starting squares are tested (rooks
 in the corners, a light square on the right, each queen on her own color).
 
-**Status (2026-11-12):** "set up the board" is in the lab as a second prototype (`#/lab/setup`, beside
-the crossing; the grown-up strip switches between them). A real 8x8 board with the gray side already
+**Set up the board** (`#/setup`) has a chessboard bubble on the home screen. A real 8x8 board with the gray side already
 set up and asleep at the top; the friends start mixed up in the middle and each goes on a starting
 square of its kind (either rook may take either corner). Seven levels build the position from the
 corners in: rooks, knights, bishops, queen and king (the queen has exactly one square), pawns, the
 whole back row, everybody. A friend put on a wrong home square just hops back. Variants to compare:
 ghosts (a faint friend waits on every square still to fill, and the picked friend's squares get a
-ring) or copy (nothing shown: copy the sleeping side). Rules in `src/core/setup.ts`, levels in
-`src/content/setup.ts`, screen `src/ui/SetupScreen.tsx`. Waiting on John's poke before it gets a
-home bubble.
+ring) or copy (nothing shown: copy the sleeping side). The home screen version uses ghost
+pieces and saves a star for each finished puzzle. Both variants are available at `#/lab/setup`.
 
 **Status (2026-11-12):** the board reveal and "friends into pieces" have a first form, as the end
 of the set-up puzzle. When the whole side of sixteen stands (levels 5 to 7), the meadow fades to a

@@ -1,4 +1,4 @@
-// Set up the board (lab prototype): the friends are mixed up in the middle of
+// Set up the board: the friends are mixed up in the middle of
 // a real 8x8 board and the kid puts each one on a starting square of its kind.
 // The gray side at the top is already set up and asleep: it is the picture to
 // copy. Rules are in src/core/setup.ts.
@@ -16,9 +16,9 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { IVORY, WOOD } from '../content/looks.ts';
-import { BOARD, makeSetup, setupDrop, setupStart, setupTargets, setupWon, type SetupLevel, type SetupState } from '../core/setup.ts';
+import { BOARD, farStartingSquares, makeSetup, setupDrop, setupStart, setupTargets, setupWon, startingSquares, type Placed, type SetupLevel, type SetupState } from '../core/setup.ts';
 import type { GameState, Puzzle } from '../core/types.ts';
-import { AgainIcon, FriendArt, GoIcon, GRUMPY, HomeIcon } from './art.tsx';
+import { AgainIcon, FriendArt, GoIcon, GRUMPY, HomeIcon, PALETTE } from './art.tsx';
 import { Board, type FriendMood } from './Board.tsx';
 import { Confetti } from './Confetti.tsx';
 import { moveDuration, REWIND_MS } from './motion.ts';
@@ -36,7 +36,24 @@ const EMPTY_BOARD: Puzzle = { rows: BOARD, cols: BOARD, rocks: Array(BOARD * BOA
 const distance = (a: number, b: number) =>
   Math.max(Math.abs((a % BOARD) - (b % BOARD)), Math.abs(Math.floor(a / BOARD) - Math.floor(b / BOARD)));
 
-export function SetupScreen({ level, seed, ghosts, sky, eagerHint, top, onNext, onHome }: {
+const nearSide = startingSquares();
+const farSide = farStartingSquares();
+
+export function SetupPicture({ pieces = nearSide }: { pieces?: readonly Placed[] }) {
+  return (
+    <div className="setup-picture" aria-hidden="true">
+      {[...farSide, ...pieces].map(({ kind, at }) => (
+        <span key={at} style={{
+          gridArea: `${Math.floor(at / BOARD) + 1} / ${at % BOARD + 1}`,
+          background: at < 2 * BOARD ? GRUMPY.fill : PALETTE[kind].fill,
+          borderColor: at < 2 * BOARD ? GRUMPY.dark : PALETTE[kind].dark,
+        }} />
+      ))}
+    </div>
+  );
+}
+
+export function SetupScreen({ level, seed, ghosts, sky, eagerHint, top, onWin, onNext, onHome }: {
   level: SetupLevel;
   /** Picks how the friends start scattered. */
   seed: number;
@@ -45,6 +62,7 @@ export function SetupScreen({ level, seed, ghosts, sky, eagerHint, top, onNext, 
   sky: string;
   eagerHint?: boolean;
   top?: ReactNode;
+  onWin?: () => void;
   onNext?: () => void;
   onHome: () => void;
 }) {
@@ -121,6 +139,7 @@ export function SetupScreen({ level, seed, ghosts, sky, eagerHint, top, onNext, 
     later(() => {
       if (setupWon(res.state)) {
         setWon(true);
+        onWin?.();
         setMood('dance');
         sfx.win();
         if (wholeSide) later(() => { setRevealed(true); setMood('idle'); sfx.promote(); }, REVEAL_MS);

@@ -27,6 +27,9 @@ like one, so kids learn how every piece moves without ever being told it's chess
 
 A friend wakes up once half of the previous friend's puzzles are done (four at most). Progress is saved in the browser.
 
+The chessboard bubble opens seven puzzles about setting up a real board. The crowned slime opens
+all seven slime bosses. Each friend world also leads to its own boss after the last treat puzzle.
+
 ## For grown-ups
 
 - **Grown-up panel**: on the home screen, press and hold the gear (bottom right) for 2 seconds.
@@ -45,7 +48,8 @@ A friend wakes up once half of the previous friend's puzzles are done (four at m
   first, so an online visit always gets the newest version.
 - **Jump to any screen** with the URL hash: `#/friends` (the friends folder), `#/w/rook` (the rook's puzzles), `#/w/rook/3` (rook puzzle 3).
   World ids: `king rook bishop queen knight pawn friends`. Also `#/bed` (bedtime puzzles) and
-  `#/today` (today's puzzle), `#/tiptoe` (tiptoe puzzles), `#/pawn` (the pawn walk) and `#/lab` (prototypes of new ideas, not on the home screen; now the team crossing, and `#/lab/setup`: set up a real board).
+  `#/today` (today's puzzle), `#/tiptoe` (tiptoe puzzles), `#/pawn` (the pawn walk),
+  `#/setup` (set up the board), `#/boss` (slime bosses), and `#/lab` (prototypes such as team crossing).
 
 ## Development
 
