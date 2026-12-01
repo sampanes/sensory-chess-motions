@@ -98,7 +98,7 @@ export function FriendArt({ kind, mood = 'happy', className, colors }: {
   kind: Kind;
   mood?: Mood;
   className?: string;
-  /** Override the friend's own colors (the grumpy king, the gray side, ivory). */
+  /** Override the friend's own colors (for example the grumpy king or the gray side). */
   colors?: { fill: string; dark: string };
 }) {
   const { fill, dark } = colors ?? PALETTE[kind];

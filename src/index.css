@@ -39,6 +39,7 @@ button {
 button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid #2563eb; outline-offset: 3px; }
 
 .fill { display: block; width: 100%; height: 100%; }
+.staunton-piece { object-fit: contain; }
 
 .screen {
   position: relative;
@@ -527,6 +528,8 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
 .grownups h1 { font-size: 20px; margin: 0; }
 .muted { color: #64748b; }
 .grownups h2 { font-size: 17px; margin: 20px 0 6px; }
+.art-credits { margin-top: 16px; font-size: 13px; }
+.art-credits p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tips { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 8px; line-height: 1.45; }
 .grownup-note { max-width: 420px; color: #475569; }
 

@@ -1,6 +1,7 @@
 // The only screen with words on it -- reached by holding the gear for 2s.
 
 import { useRef, useState, type ReactNode } from 'react';
+import stauntonLicense from '../assets/staunton/LICENSE.txt?raw';
 import { WORLDS } from '../content/worlds.ts';
 import { KNOWN_AFTER, knowReport, type KnowReport } from '../core/knows.ts';
 import { emptyProgress, type Progress } from '../core/progress.ts';
@@ -286,6 +287,10 @@ export function GrownUps({ progress, update, onClose }: {
             <button className="text-btn" onClick={() => setConfirmReset(true)}>Start over from the beginning</button>
           )}
         </div>
+        <details className="art-credits">
+          <summary>Chess piece art credits</summary>
+          <p>{stauntonLicense}</p>
+        </details>
       </div>
     </div>
   );

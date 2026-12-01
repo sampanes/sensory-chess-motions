@@ -11,11 +11,10 @@
 // quiet spell the hint hand shows a right one.
 //
 // The reveal: when the whole side of sixteen stands (not just a few of them),
-// the meadow turns into a wooden chessboard and the friends turn ivory,
-// keeping their faces. The kid is looking at a real chess set.
+// the meadow becomes a wooden chessboard and both sides become Staunton pieces.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { IVORY, WOOD } from '../content/looks.ts';
+import { WOOD } from '../content/looks.ts';
 import { BOARD, farStartingSquares, makeSetup, setupDrop, setupStart, setupTargets, setupWon, startingSquares, type Placed, type SetupLevel, type SetupState } from '../core/setup.ts';
 import type { GameState, Puzzle } from '../core/types.ts';
 import { AgainIcon, FriendArt, GoIcon, GRUMPY, HomeIcon, PALETTE } from './art.tsx';
@@ -23,6 +22,7 @@ import { Board, type FriendMood } from './Board.tsx';
 import { Confetti } from './Confetti.tsx';
 import { moveDuration, REWIND_MS } from './motion.ts';
 import { sfx, wakeAudio } from './sound.ts';
+import { StauntonPiece } from './StauntonPiece.tsx';
 import { useTimers } from './timers.ts';
 
 const HINT_MS = 7000;
@@ -75,7 +75,7 @@ export function SetupScreen({ level, seed, ghosts, sky, eagerHint, top, onWin, o
   const [busy, setBusy] = useState(false);
   const [won, setWon] = useState(false);
   const [showGo, setShowGo] = useState(false);
-  /** The whole side stands: wooden board, ivory friends. */
+  /** The whole side stands: wooden board and real chess pieces. */
   const [revealed, setRevealed] = useState(false);
   const wholeSide = puzzle.loose.length + puzzle.fixed.length === 2 * BOARD;
   const [mood, setMood] = useState<FriendMood>('idle');
@@ -221,7 +221,9 @@ export function SetupScreen({ level, seed, ghosts, sky, eagerHint, top, onWin, o
     <>
       {puzzle.model.map((g) => (
         <div key={`m${g.at}`} className="guard" style={cell(g.at)}>
-          <FriendArt kind={g.kind} colors={GRUMPY} mood={won ? 'happy' : 'sleepy'} className="fill" />
+          {revealed ? <StauntonPiece side="black" kind={g.kind} /> : (
+            <FriendArt kind={g.kind} colors={GRUMPY} mood={won ? 'happy' : 'sleepy'} className="fill" />
+          )}
         </div>
       ))}
       {ghosts && [...open].map(([sq, kind]) => (
@@ -250,7 +252,7 @@ export function SetupScreen({ level, seed, ghosts, sky, eagerHint, top, onWin, o
           state={state}
           treat="berry"
           theme={revealed ? WOOD : undefined}
-          dress={revealed ? IVORY : null}
+          renderPiece={revealed ? (kind) => <StauntonPiece side="white" kind={kind} /> : undefined}
           selected={won ? null : selected}
           hops={ghosts ? targets : []}
           rings={targets}

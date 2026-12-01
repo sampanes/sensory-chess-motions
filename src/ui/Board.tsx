@@ -36,8 +36,8 @@ export interface BoardProps {
   extra?: ReactNode;
   /** Hop targets that get a ring like a treat (something to boop there). */
   rings?: readonly number[];
-  /** Every friend drawn in these colors instead of its own (dressed up as a real piece). */
-  dress?: { fill: string; dark: string } | null;
+  /** Draw alternate artwork for the pieces, as in the finished setup puzzle. */
+  renderPiece?: (kind: Kind) => ReactNode;
   /**
    * Friends the kid could move right now. With two or more there is a choice, so it shows: while
    * none is picked they take turns hopping up ("me!"), and once one is picked the others keep a
@@ -183,7 +183,7 @@ export function Board(props: BoardProps) {
             cols={cols}
             style={cellStyle(f.at)}
             selected={i === selected && state.friends.length > 1}
-            dress={props.dress ?? null}
+            renderPiece={props.renderPiece}
             mood={mood}
             rewind={props.motion === 'rewind'}
             poke={i === selected ? props.pokeKey : 0}
@@ -213,7 +213,7 @@ function FriendToken(props: {
   cols: number;
   style: CSSProperties;
   selected: boolean;
-  dress: { fill: string; dark: string } | null;
+  renderPiece?: BoardProps['renderPiece'];
   mood: FriendMood;
   rewind: boolean;
   poke: number;
@@ -265,7 +265,9 @@ function FriendToken(props: {
         className={`friend-body ${moodClass} ${props.poke ? 'poke' : ''}`}
         style={{ animationDelay: delay }}
       >
-        <FriendArt kind={shownKind} mood={props.mood === 'dance' ? 'wow' : 'happy'} colors={props.dress ?? undefined} className="fill" />
+        {props.renderPiece ? props.renderPiece(shownKind) : (
+          <FriendArt kind={shownKind} mood={props.mood === 'dance' ? 'wow' : 'happy'} className="fill" />
+        )}
       </div>
       {sparkle > 0 && <Sparkles key={sparkle} delay={0} big />}
     </div>

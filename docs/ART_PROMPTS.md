@@ -11,9 +11,8 @@ in `src/ui/art.tsx`; these sheets are meant to replace it piece by piece, never 
   friends keep blinking, keep their four moods (happy, sleepy, wow, grumpy) and keep one face
   across every sheet. So the friend sheets ask for bodies with NO face, and a plain smooth patch
   where the face will go.
-- **Recoloring.** The gray side (guards, the grumpy king, the racing pawn) and the ivory "dressed
-  up" friends are the same art with its colors swapped by code. That only works if each friend is
-  drawn in exactly its own two colors, so every prompt names them.
+- **Recoloring.** The gray side (guards, the grumpy king, the racing pawn) uses the friend art with
+  its colors swapped by code. Each friend prompt names the two colors it uses.
 - **The board, hop spots, rings and footprints.** These carry the contrast and the color-blind
   rules (dots vs rings, shapes as well as colors). They stay code.
 
@@ -101,8 +100,8 @@ not a diffusion roll. Use an open-licensed set instead (for example Cburnett's S
 Commons, offered under BSD among others; check each file's license and credit it). The prompt below is
 kept only as a record.
 
-The roadmap's missing Staunton shapes: the end of "set up the board", where the friends turn into
-a real chess set and keep their faces. Drawn in ivory; code turns a copy dark for the other side.
+The finished "set up the board" puzzle uses Cburnett's original black and white illustrations.
+Sources and license are recorded in [the artwork notice](../src/assets/staunton/LICENSE.txt).
 
 ```
 Same style as the first attached picture. The same six characters, now dressed up as real classic
@@ -276,7 +275,7 @@ pictures). Each sheet has a recipe in the script: the file name in `art/sheets/`
 and the colors of each piece in sheet order. It cuts the sheet on its empty bands, puts every piece
 on one shared canvas (one scale; friends stand on one baseline, treats and rocks are centered),
 snaps each pixel to the piece's own colors, traces with `vtracer`, and writes a TS file. Friends get
-role names (fill, dark, shade, ruby, sapphire) so the game can paint them gray or ivory; treats
+role names (fill, dark, shade, ruby, sapphire) so the game can paint them gray. Treats
 (`src/ui/treatArt.ts`) and rocks (`src/ui/rockArt.ts`) keep their colors. A sheet that is not there
 yet is skipped, so the recipes for treats (`03-treats.png`) and rocks (`04-rocks.png`) are ready and
 waiting: drop the sheet in, sample its real colors into the recipe (`--preview` shows the snap), run
