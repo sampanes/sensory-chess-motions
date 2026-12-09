@@ -33,6 +33,7 @@ const BEDTIME_SET_NAMES = {
   first: 'Checkmate (bedtime)',
   helpers: 'Checkmate with a helper (bedtime)',
   big: 'Checkmate on a big board (bedtime)',
+  'pawn-walls': 'Pawn walls (bedtime)',
 } as const;
 
 const KNOWING_TEXT = { 'not-yet': 'Not yet', learning: 'Learning', knows: 'Knows it' } as const;
@@ -112,8 +113,8 @@ export function GrownUps({ progress, update, onClose }: {
               held, its magic beams show what it would watch; friends already down keep theirs showing, faint. With
               everyone placed they all fire: the slime pops (checkmate), oozes a copy onto every square left open,
               or sticks its tongue out (stalemate). A friend dropped next to the slime with no protector gets eaten;
-              a protected one gets a magic bubble. Three sets: first beds, then a helper already on the board
-              that the new friend must lean on (protecting a piece), then a big 6x6 bed. Finished {BEDTIME_LEVELS.filter((l) => progress.done.includes(l.id)).length}{' '}
+              a protected one gets a magic bubble. The last two puzzles show how pawns already on the board close
+              empty escape squares while a queen gives check. Finished {BEDTIME_LEVELS.filter((l) => progress.done.includes(l.id)).length}{' '}
               of {BEDTIME_LEVELS.length}.
             </span>
           </li>
@@ -191,7 +192,7 @@ export function GrownUps({ progress, update, onClose }: {
               name="Pawn races and promotion"
               report={knowReport(progress, PAWN_LEVELS.map((l) => l.id))}
             />
-            {(['first', 'helpers', 'big'] as const).map((set) => (
+            {(['first', 'helpers', 'big', 'pawn-walls'] as const).map((set) => (
               <KnowRow
                 key={set}
                 faces={<SlimeArt className="know-friend" />}

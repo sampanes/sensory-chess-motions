@@ -1,6 +1,5 @@
-// Picker for the bedtime puzzles, one block per set (first beds, helpers, big
-// beds). Every one is open from the start: new modes never wait for the
-// friend worlds to be finished.
+// Picker for the bedtime puzzles, one block per set. Every one is open from
+// the start.
 
 import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
 import { mustParseMate } from '../core/mate.ts';
@@ -29,14 +28,15 @@ export function BedtimeWorld({ progress, onPlay, onHome }: {
       </div>
       {levelSets(BEDTIME_LEVELS).map((group) => (
         <div key={group.set} className="level-grid level-set">
-          {group.levels.map(({ level: l, index: li }) => {
+          {group.levels.map(({ level: l, index: li }, inSet) => {
             const done = progress.done.includes(l.id);
+            const name = l.set === 'pawn-walls' ? `Pawn walls puzzle ${inSet + 1}` : `Bedtime puzzle ${li + 1}`;
             return (
               <button
                 key={l.id}
                 className={`level-tile ${li === next ? 'suggest' : ''}`}
                 onClick={() => { wakeAudio(); sfx.tap(); onPlay(li); }}
-                aria-label={`Bedtime puzzle ${li + 1}${done ? ', done' : ''}`}
+                aria-label={`${name}${done ? ', done' : ''}`}
               >
                 <BedtimeMini grid={l.grid} tray={l.tray} />
                 {done && <StarIcon className="tile-star" />}

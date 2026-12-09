@@ -28,7 +28,8 @@ import type { Friend, Kind } from '../core/types.ts';
 import { AgainIcon, FriendArt, GoIcon, HandIcon, HomeIcon, PALETTE, RockArt } from './art.tsx';
 import { Confetti } from './Confetti.tsx';
 import { HIGH_CONTRAST } from '../content/looks.ts';
-import { highContrast } from './senses.ts';
+import { reducedMotion } from './motion.ts';
+import { buzz, highContrast } from './senses.ts';
 import { GooCover, SlimeArt, Sparkle, type SlimeMood } from './slime.tsx';
 import { sfx, wakeAudio } from './sound.ts';
 import { useTimers } from './timers.ts';
@@ -48,6 +49,8 @@ const THWART_MS = 1650;
 /** Thwart: when the lunging slime meets the protector's bubble. */
 const BONK_MS = 950;
 const AFTER_RESULT_MS = 2300;
+const WALL_HOP_MS = 560;
+const WALL_BONK_MS = 240;
 
 interface Drag {
   tray: number;
@@ -76,11 +79,16 @@ interface Zap {
 /** The slime reaching for a friend next to it. */
 interface Reach {
   at: number;
-  kind: 'gobble' | 'thwart';
+  kind: 'gobble' | 'thwart' | 'wall';
   /** Gobble on the last drop: the slime stays on the square it ate. */
   stay?: boolean;
   /** Thwart: the protector that zaps the goo. */
   by?: Friend;
+}
+
+interface PawnGate {
+  at: number;
+  from: number;
 }
 
 function closedSquares(p: MatePuzzle, friends: readonly Friend[]): { zone: Set<number>; check: boolean } {
@@ -225,9 +233,11 @@ function FizzleArt({ p, f, friends, delay }: { p: MatePuzzle; f: Friend; friends
   );
 }
 
-export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, onWin, onNext, onHome }: {
+export function SlimeScreen({ grid, tray, queenChecks, sky, variant, boss, eagerHint, top, onWin, onNext, onHome }: {
   grid: readonly string[];
   tray: string;
+  /** The pawn-wall lesson offers one or two marked checking squares for the tray queen. */
+  queenChecks?: readonly number[];
   sky: string;
   variant: SlimeVariant;
   /** A world's boss: the slime wears a crown. */
@@ -250,6 +260,7 @@ export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, on
   const [round, setRound] = useState(0);
   const [zap, setZap] = useState<Zap | null>(null);
   const [reach, setReach] = useState<Reach | null>(null);
+  const [pawnGates, setPawnGates] = useState<PawnGate[]>([]);
   const [bonked, setBonked] = useState(false);
   const [slimed, setSlimed] = useState<number[]>([]);
   /** Where the slime sits after eating the last friend dropped, celebrating. */
@@ -295,14 +306,15 @@ export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, on
   useEffect(() => {
     if (won || busy || dragging) return;
     const t = window.setTimeout(() => {
-      const way = solveMate(p, placed, 1)[0];
+      const ways = solveMate(p, placed, queenChecks ? Infinity : 1);
+      const way = ways.find((option) => !queenChecks || queenChecks.includes(option[0]?.at));
       if (way && way.length > 0) {
         hinted.current = true; // a win after this was not found alone
         setHint(way[0]);
       }
     }, eagerHint && placed.length === 0 ? EAGER_HINT_MS : HINT_MS);
     return () => window.clearTimeout(t);
-  }, [won, busy, dragging, p, placed, eagerHint, idleKey]);
+  }, [won, busy, dragging, p, placed, queenChecks, eagerHint, idleKey]);
 
   const touched = () => {
     wakeAudio();
@@ -313,6 +325,8 @@ export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, on
   const reset = () => {
     setZap(null);
     setReach(null);
+    setPawnGates([]);
+    setBonked(false);
     setSlimed([]);
     setFeast(null);
     setSaid('');
@@ -327,24 +341,53 @@ export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, on
   const showdown = (after: Friend[], result: MateStatus) => {
     setBusy(true);
     setHint(null);
-    const list = beamsOf(p, after);
-    const hits = new Set(list.map((b) => b.to));
+    const allBeams = beamsOf(p, after);
+    const list = queenChecks ? allBeams.filter((b) => b.to === p.king) : allBeams;
+    const hits = new Set(allBeams.map((b) => b.to));
     const oozes = result === 'mate' || result === 'stalemate' ? [] : escapes(p, after);
     setZap({ beams: list, friends: after, stage: 1, result, hits, oozes });
     // Saved at once, so leaving during the show still keeps the star.
     if (result === 'mate') onWin?.(!hinted.current);
     list.slice(0, 10).forEach((_, i) => later(() => sfx.zap(i), i * BEAM_STAGGER_MS + 60));
-    const duds = dudsOf(after, list);
+    const duds = queenChecks ? [] : dudsOf(after, list);
     duds.forEach((_, k) => later(() => sfx.nudge(), (list.length + k) * BEAM_STAGGER_MS + 160));
     const land = (list.length + duds.length) * BEAM_STAGGER_MS + BEAM_DRAW_MS;
-    later(() => setZap((z) => (z ? { ...z, stage: 2 } : z)), land);
-    const answer = land + 650;
+    const walls: PawnGate[] = [];
+    if (queenChecks && result === 'mate') {
+      for (const [at, watchers] of patchWatchers(p, after)) {
+        // Show empty escapes watched solely by pawns. The queen has her own check beam.
+        if (at === p.king || after.some((f) => f.at === at)) continue;
+        if (watchers.length && watchers.every((i) => after[i].kind === 'pawn')) {
+          walls.push({ at, from: after[watchers[0]].at });
+        }
+      }
+    }
+    const hops = walls.filter((_, i) => !reducedMotion && (i === 0 || i === walls.length - 1));
+    hops.forEach((gate, i) => {
+      const takeoff = land + i * WALL_HOP_MS;
+      later(() => setReach({ kind: 'wall', at: gate.at }), takeoff);
+      later(() => {
+        setPawnGates((gates) => [...gates, gate]);
+        setBonked(true);
+        sfx.boing();
+        buzz(20);
+      }, takeoff + WALL_BONK_MS);
+      later(() => { setReach(null); setBonked(false); }, takeoff + WALL_HOP_MS - 30);
+    });
+    const reveal = land + hops.length * WALL_HOP_MS;
+    later(() => {
+      if (walls.length) setPawnGates(walls);
+      setZap((z) => (z ? { ...z, stage: 2 } : z));
+    }, reveal);
+    const answer = reveal + 650;
     later(() => {
       setZap((z) => (z ? { ...z, stage: 3 } : z));
       if (result === 'mate') sfx.splat();
       else if (result === 'stalemate') sfx.raspberry();
       else sfx.gobble();
-      setSaid(result === 'mate' ? 'Checkmate! The slime pops.'
+      setSaid(result === 'mate' ? (walls.length
+        ? 'Checkmate! The queen gives check and the pawns guard empty escape squares.'
+        : 'Checkmate! The slime pops.')
         : result === 'stalemate' ? 'Stalemate: the slime is not hit, but cannot move.'
         : 'The slime oozes onto a square nobody watches.');
     }, answer);
@@ -360,6 +403,8 @@ export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, on
   };
 
   const place = (t: number, at: number) => {
+    if (queenChecks && (busy || !queenChecks.includes(at))) return;
+    if (queenChecks) setBusy(true);
     const res = drop(p, placed, t, at);
     setChosen(null);
     sfx.hop(p.tray[t]);
@@ -429,7 +474,7 @@ export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, on
       const lift = d.touch ? cellPx() * 0.75 : 0;
       const sq = squareAt(e.clientX, e.clientY - lift);
       const others = friendsOf(p, placed.filter((pl) => pl.tray !== d.tray));
-      const over = sq !== null && canPlace(p, others, p.tray[d.tray], sq) ? sq : null;
+      const over = sq !== null && (!queenChecks || queenChecks.includes(sq)) && canPlace(p, others, p.tray[d.tray], sq) ? sq : null;
       setDrag({ ...d, x: e.clientX, y: e.clientY, moved, over });
     };
     const up = (e: PointerEvent) => {
@@ -499,6 +544,7 @@ export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, on
     setPlaced([]);
     setZap(null);
     setReach(null);
+    setPawnGates([]);
     setBonked(false);
     setSlimed([]);
     setFeast(null);
@@ -515,7 +561,8 @@ export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, on
   const contrast = highContrast() ? HIGH_CONTRAST : null;
   const placedTrays = new Set(placed.map((pl) => pl.tray));
   // Friends whose magic fizzled shrug once it has fallen short.
-  const shrugAt = new Set(zap && zap.stage >= 2 ? dudsOf(zap.friends, zap.beams).map((fi) => zap.friends[fi].at) : []);
+  const duds = zap && !queenChecks ? dudsOf(zap.friends, zap.beams) : [];
+  const shrugAt = new Set(zap && zap.stage >= 2 ? duds.map((fi) => zap.friends[fi].at) : []);
   const ghost = drag?.moved && drag.over !== null ? drag.over : null;
   const draggingFromBoard = drag?.moved && drag.from === 'board' ? drag.tray : null;
 
@@ -526,27 +573,28 @@ export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, on
   // Hit but with somewhere to go: the slime leaves its square for good; only the copies are left.
   const fled = zap?.stage === 3 && zap.result === 'check';
   let mood: SlimeMood = status === 'check' ? 'scared' : 'idle';
-  if (reach || feast !== null) mood = bonked ? 'hit' : 'smug';
   if (zap) mood = zap.stage === 1 ? (aimedAt ? 'scared' : 'idle') : zap.stage === 2 ? (slimeHit ? 'hit' : 'smug') : zap.result === 'stalemate' ? 'nyah' : slimeHit ? 'hit' : 'smug';
-  const slimeAnim = popped ? 'slime-pop' : fled ? 'split-away' : zap?.stage === 3 && zap.result === 'stalemate' ? 'nyah' : slimeHit && zap?.stage === 2 ? 'flinch' : reach?.kind === 'thwart' ? 'lunge' : reach?.stay ? 'slime-take' : reach ? 'slime-hop' : feast !== null ? 'dance' : 'bob';
+  if (reach || feast !== null) mood = bonked ? 'hit' : reach?.kind === 'wall' ? 'scared' : 'smug';
+  const slimeAnim = popped ? 'slime-pop' : fled ? 'split-away' : zap?.stage === 3 && zap.result === 'stalemate' ? 'nyah' : slimeHit && zap?.stage === 2 ? 'flinch' : reach?.kind === 'wall' ? 'slime-wall-hop' : reach?.kind === 'thwart' ? 'lunge' : reach?.stay ? 'slime-take' : reach ? 'slime-hop' : feast !== null ? 'dance' : 'bob';
   const kr = Math.floor(p.king / p.cols);
   const kc = p.king % p.cols;
-  const glowZone = variant === 'glow' && !zap && !won && !reach && feast === null;
+  const glowZone = !queenChecks && variant === 'glow' && !zap && !won && !reach && feast === null;
   // Beams variant: the held friend's own magic, from where it would land.
-  const held = variant === 'beams' && drag?.moved && drag.over !== null ? friendsOf(p, [...lifted, { tray: drag.tray, at: drag.over }]) : null;
+  const held = !queenChecks && variant === 'beams' && drag?.moved && drag.over !== null ? friendsOf(p, [...lifted, { tray: drag.tray, at: drag.over }]) : null;
   const previewBeams = held ? beamsOf(p, held).filter((b) => b.friend === held.length - 1) : [];
   // Beams variant: friends already on the board keep their magic showing, faint (glow's lit squares do the same).
   // Hidden while anything plays (gobble, bubble, showdown), so they never blink back on between two parts.
-  const standingFriends = variant === 'beams' && !busy && !zap && !won ? friendsOf(p, lifted) : [];
+  const showingPatch = !queenChecks && variant === 'beams' && !busy && !zap && !won;
+  const standingFriends = showingPatch ? friendsOf(p, lifted) : [];
   const standingBeams = beamsOf(p, standingFriends);
   // Beams variant: every square of the slime's patch says where it stands. Covered: the color of
   // the friend(s) watching it, a solid edge and a sparkle. Open (the slime could go there, or is
   // not hit yet): a dashed purple edge. While a friend is held, what its drop would make, and the
   // squares it would newly cover pulse. Hidden while anything plays, like the standing beams.
-  const patchFriends = variant === 'beams' && !busy && !zap && !won ? held ?? standingFriends : null;
+  const patchFriends = showingPatch ? held ?? standingFriends : null;
   const patch = patchFriends ? patchWatchers(p, patchFriends) : null;
   const patchBefore = held ? patchWatchers(p, standingFriends) : null;
-  const reachBy = reach?.kind === 'thwart' ? 30 : 100;
+  const reachBy = reach?.kind === 'wall' ? 68 : reach?.kind === 'thwart' ? 30 : 100;
   const lunge = reach
     ? { '--lx': `${((reach.at % p.cols) - kc) * reachBy}%`, '--ly': `${(Math.floor(reach.at / p.cols) - kr) * reachBy}%` } as CSSProperties
     : undefined;
@@ -620,7 +668,25 @@ export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, on
               {zap?.beams.map((b, i) => (
                 <BeamArt key={`b${i}`} p={p} from={zap.friends[b.friend].at} to={b.to} kind={zap.friends[b.friend].kind} delay={i * BEAM_STAGGER_MS} />
               ))}
+              {pawnGates.map(({ at, from }) => (
+                <path key={at} className="pawn-wall-beam" d={beamPath(p, from, at, 'pawn')} stroke={PALETTE.pawn.dark} />
+              ))}
             </svg>
+
+            {queenChecks && !busy && !won && placed.length === 0 && queenChecks.map((at) => (
+              <button
+                key={at}
+                type="button"
+                className="queen-check-square"
+                style={{ ...cellStyle(at), '--queen-color': PALETTE.queen.dark } as CSSProperties}
+                aria-label={`Place queen on row ${Math.floor(at / p.cols) + 1}, column ${at % p.cols + 1}`}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => { if (!dragRef.current) { touched(); place(0, at); } }}
+              />
+            ))}
+            {pawnGates.map(({ at }) => (
+              <div key={at} className="pawn-wall-gate" style={{ ...cellStyle(at), '--gate': PALETTE.pawn.dark } as CSSProperties} aria-hidden="true" />
+            ))}
 
             {!popped && !won && (
               <div className={`friend slime-at ${reach?.kind === 'gobble' || feast !== null ? 'on-top' : ''}`} style={cellStyle(feast ?? p.king)}>
@@ -673,7 +739,7 @@ export function SlimeScreen({ grid, tray, sky, variant, boss, eagerHint, top, on
             {/* The goo reaching for a friend, and a protector's zap, over everyone: next-door squares would hide them. */}
             <svg className="zap-layer over" viewBox={`0 0 ${p.cols * 100} ${p.rows * 100}`} aria-hidden="true">
               {/* Over the friends, or the fizzling friend would hide its own fizzle. */}
-              {zap && dudsOf(zap.friends, zap.beams).map((fi, k) => (
+              {zap && duds.map((fi, k) => (
                 <FizzleArt key={`z${fi}`} p={p} f={zap.friends[fi]} friends={zap.friends} delay={(zap.beams.length + k) * BEAM_STAGGER_MS} />
               ))}
               {reach?.kind === 'thwart' && reach.by && (

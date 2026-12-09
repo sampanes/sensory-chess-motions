@@ -229,6 +229,7 @@ export function App() {
         key={level.id}
         grid={level.grid}
         tray={level.tray}
+        queenChecks={level.queenChecks}
         sky={BEDTIME_SKY}
         variant="beams"
         eagerHint={BEDTIME_LEVELS.findIndex((l) => l.set === level.set) === li}

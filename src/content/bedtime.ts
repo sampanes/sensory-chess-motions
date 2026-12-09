@@ -6,13 +6,15 @@
 //
 // Always open: these never wait for the friend worlds to be finished.
 
-export type BedtimeSet = 'first' | 'helpers' | 'big';
+export type BedtimeSet = 'first' | 'helpers' | 'big' | 'pawn-walls';
 
 export interface BedtimeLevel {
   id: string;
   set: BedtimeSet;
   grid: readonly string[];
   tray: string;
+  /** In a pawn-wall lesson, the marked squares where the tray queen can give check. */
+  queenChecks?: readonly number[];
 }
 
 type Grid = { grid: readonly string[]; tray: string };
@@ -82,4 +84,12 @@ export const BEDTIME_LEVELS: readonly BedtimeLevel[] = [
   ...first.map((g, i) => ({ id: `bed-${i + 1}`, set: 'first' as const, ...g })),
   ...helpers.map((g, i) => ({ id: `bed-help-${i + 1}`, set: 'helpers' as const, ...g })),
   ...big.map((g, i) => ({ id: `bed-big-${i + 1}`, set: 'big' as const, ...g })),
+  {
+    id: 'bed-wall-1', set: 'pawn-walls',
+    grid: ['.....', '.....', '..k..', 'P...P', '..P..'], tray: 'Q', queenChecks: [2],
+  },
+  {
+    id: 'bed-wall-2', set: 'pawn-walls',
+    grid: ['.....', '.....', 'P.k.P', 'P...P', 'P....'], tray: 'Q', queenChecks: [2, 22],
+  },
 ];
