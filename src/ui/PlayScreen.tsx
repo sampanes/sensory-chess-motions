@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { pickLook, PLAIN_MUSIC, type BoardTheme, type Look } from '../content/looks.ts';
 import type { TreatKind } from '../content/worlds.ts';
+import { fewestHops } from '../core/budget.ts';
 import { lessonAfterHop, lessonAfterPress, lessonHint, lessonShowsSpots, type Lesson } from '../core/lesson.ts';
 import { startState } from '../core/puzzle.ts';
 import { applyMove, friendIndexAt, hopsFor, isWon } from '../core/rules.ts';
@@ -30,6 +31,12 @@ export interface PlayScreenProps {
   lesson?: Lesson;
   /** Little row of dots showing where you are in the world. */
   dots?: ReactNode;
+  /**
+   * Count the hops (lab): only as many hops as the quickest way needs, shown as footprints under
+   * the board. Out of footprints with treats left: the usual puzzled wiggle and everything floats
+   * home. The hint hand stays away until that has happened COUNT_MISSES times.
+   */
+  count?: boolean;
   /** `own` is true when no hint hand showed since the puzzle was opened. */
   onWin?: (own: boolean) => void;
   /** Where the big "go" button leads after a win. Omit to only offer replay. */
@@ -42,8 +49,10 @@ const EAGER_HINT_MS = 2500;
 const FOLLOW_UP_HINT_MS = 1200;
 const LESSON_HINT_MS = 700;
 const NO_HOPS: readonly number[] = [];
+/** Count the hops: run out this many times before the hint hand offers a route. */
+const COUNT_MISSES = 3;
 
-export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook, eagerHint, lesson: firstLesson = 'done', dots, onWin, onNext, onHome }: PlayScreenProps) {
+export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook, eagerHint, lesson: firstLesson = 'done', dots, count, onWin, onNext, onHome }: PlayScreenProps) {
   const later = useTimers();
   // Every play after a win rolls a new surprise look (src/content/looks.ts).
   const [look, setLook] = useState(() => firstLook ?? pickLook({ treat, sky, board }, replay === true));
@@ -74,6 +83,10 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
   // It is never reset by "start over" or a rewind: a kid who saw the answer and started again did
   // not find it alone. Opening the puzzle again later is a fresh chance.
   const hinted = useRef(false);
+  // Count the hops: the budget is the quickest way, `used` is how many hops are gone.
+  const par = useMemo(() => (count ? fewestHops(puzzle) : null), [count, puzzle]);
+  const [used, setUsed] = useState(0);
+  const misses = useRef(0);
 
   // The latest known way to finish from a given state. A kid who follows it
   // (or the hint hand) never waits on another search; only a detour does.
@@ -101,16 +114,19 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
   // solution (or the friend to pick, when another friend should move).
   useEffect(() => {
     if (won || busy) return;
+    if (par !== null && misses.current < COUNT_MISSES) return;
     const wait = lesson !== 'done' ? LESSON_HINT_MS : hintSoon ? FOLLOW_UP_HINT_MS : eagerHint ? EAGER_HINT_MS : HINT_MS;
     const t = window.setTimeout(() => {
       const res = planFrom(game);
       if (res.status !== 'solved' || res.moves.length === 0) return;
+      // Too few footprints left for any route: nothing honest to point at.
+      if (par !== null && res.moves.length > par - used) return;
       const m = res.moves[0];
       hinted.current = true;
       setHint(lessonHint(lesson, sel, m, game.friends[m.friend].at));
     }, wait);
     return () => window.clearTimeout(t);
-  }, [won, busy, hintSoon, eagerHint, lesson, puzzle, game, sel, idleKey]);
+  }, [won, busy, hintSoon, eagerHint, lesson, puzzle, game, sel, idleKey, par, used]);
 
   const eatenSoFar = puzzle.treats.length - popCount(game.left);
 
@@ -130,7 +146,9 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
     }
     const arrive = Math.round(travel * 0.85);
 
+    const spent = used + 1;
     setGame(res.state);
+    setUsed(spent);
     setSelected(fi);
     setLesson(lessonAfterHop());
     setBusy(true);
@@ -154,9 +172,11 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
         later(() => setShowGo(true), 1100);
         return;
       }
-      if (planFrom(res.state).status === 'stuck') {
-        // No way to finish from here (a pawn walked past its treats).
-        // Never a "you lose": a puzzled wiggle, then everything floats home.
+      if ((par !== null && spent >= par) || planFrom(res.state).status === 'stuck') {
+        // No way to finish from here (a pawn walked past its treats, or the
+        // footprints ran out). Never a "you lose": a puzzled wiggle, then
+        // everything floats home.
+        misses.current++;
         setMood('confused');
         sfx.uhoh();
         later(() => rewind(), 1000);
@@ -170,6 +190,7 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
     setMood('idle');
     setMotion('rewind');
     setGame(startState(puzzle));
+    setUsed(0);
     setSelected(null);
     setGulp(null);
     setHint(null);
@@ -264,6 +285,11 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
       </div>
 
       <div className="bottombar">
+        {par !== null && !showGo && (
+          <div className="hop-pips" role="img" aria-label={`${par - used} of ${par} hops left`}>
+            {Array.from({ length: par }, (_, i) => <span key={i} className={i < used ? 'hop-pip used' : 'hop-pip'} />)}
+          </div>
+        )}
         {showGo && (
           <div className="go-wrap">
             <button

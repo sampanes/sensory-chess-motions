@@ -1367,3 +1367,17 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
   .beam-sparkles { animation: fade-in 0.2s calc(var(--d, 0ms) + 380ms) forwards; }
   .friend-body.nyah { animation: none; }
 }
+
+/* Count the hops (lab): one footprint per hop of the quickest way; a used one fades to an outline. */
+.hop-pips { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 10px 14px; max-width: min(94vw, 560px); padding: 0 8px; }
+.hop-pip {
+  width: 26px; aspect-ratio: 0.62; border-radius: 50% 50% 46% 46%;
+  background: #92400e; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.9);
+  transition: background 0.25s, scale 0.25s, opacity 0.25s;
+}
+.hop-pip:nth-child(odd) { rotate: -12deg; }
+.hop-pip:nth-child(even) { rotate: 12deg; }
+.hop-pip.used { background: transparent; box-shadow: inset 0 0 0 3px rgba(146, 64, 14, 0.35); scale: 0.8; }
+[data-screen='big'] .hop-pip { width: 38px; }
+[data-screen='big'] .hop-pips { gap: 14px 20px; }
+[data-layout='side'] .play .hop-pips { max-width: 100%; gap: 10px 12px; }

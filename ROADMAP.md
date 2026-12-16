@@ -156,6 +156,19 @@ blocking and watched squares can make the choice of move matter in ways a revers
 cannot. The original tally and generator are preserved in
 [`docs/pre-pull-work-2026-11-20.patch`](docs/pre-pull-work-2026-11-20.patch).
 
+**Status (2026-12-16):** "count the hops" is in the lab (`#/lab/count`, 26 puzzles in
+`src/content/hopcount.ts`), for a kid who has outgrown the friend worlds. Why they feel easy to her,
+measured (`src/core/budget.ts`): almost no friend-world puzzle has a dead end, so any hop still
+wins, and in 114 of the 133 the plan "always eat the nearest treat" is already a quickest way. The
+difficulty score counts luck for a random tapper; a kid who can see the board needs none. So a
+higher score would only be a longer walk. Here the board shows one footprint per hop of the quickest
+way and no more, and every puzzle is one where eating the nearest treat ALWAYS runs out, so the
+order has to be planned. Out of footprints with treats left: the usual puzzled wiggle and everything
+floats home (no fail screen, no score). The hint hand waits for three run-outs. The puzzles climb
+from 4 hops to 10, with one or two friends; `node scripts/generate-count.ts` makes more (about 280
+pass from 100,000 random boards), and `tests/hopcount.test.ts` proves each one needs a plan.
+Waiting on John's verdict, and his kid's.
+
 ## M4 -- Chess ideas, secretly
 
 Bring in real chess ideas one at a time, each disguised as a new game mechanic. Each one gets its

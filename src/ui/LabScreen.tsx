@@ -17,12 +17,19 @@
 //                            munch the slime's snacks (captures) on the way.
 //   boss      (#/lab/boss)   a slime boss with a crown for each friend world: a bedtime
 //                            puzzle only that world's friend can finish.
+//   count     (#/lab/count)  treat puzzles for a bigger kid: one footprint per hop of the
+//                            quickest way and no more, on boards where grabbing the nearest
+//                            treat every time always runs out (src/core/budget.ts).
 // (Tiptoe puzzles and the pawn walk graduated to their own home bubbles.)
 
 import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
 import { BOSS_LEVELS } from '../content/bosses.ts';
 import { CHASE_LEVELS, CHASE_SKY } from '../content/chase.ts';
-import { WORLDS } from '../content/worlds.ts';
+import { HOPCOUNT_LEVELS, HOPCOUNT_SKY } from '../content/hopcount.ts';
+import { WORLDS, type TreatKind } from '../content/worlds.ts';
+import { useMemo } from 'react';
+import { mustParse } from '../core/puzzle.ts';
+import { PlayScreen } from './PlayScreen.tsx';
 import { ChaseScreen } from './ChaseScreen.tsx';
 import { CROSS_LEVELS } from '../content/crossing.ts';
 import { SETUP_LEVELS, SETUP_SKY } from '../content/setup.ts';
@@ -54,12 +61,15 @@ export const LAB_SETUP_LEVELS = SETUP_LEVELS;
 export const LAB_SLIME_LEVELS = BEDTIME_LEVELS;
 export const LAB_CHASE_LEVELS = CHASE_LEVELS;
 export const LAB_BOSS_LEVELS = BOSS_LEVELS;
+export const LAB_COUNT_LEVELS = HOPCOUNT_LEVELS;
+
+const COUNT_TREATS: readonly TreatKind[] = ['star', 'cupcake', 'apple', 'candy', 'cookie', 'berry', 'carrot'];
 
 const home = () => window.location.assign(window.location.pathname);
 
 /** The grown-up strip: which prototype, which puzzle, which variant. */
 function Strip<V extends string>({ proto, li, n, variant, variants, go }: {
-  proto: 'crossing' | 'setup' | 'slime' | 'chase' | 'boss';
+  proto: 'crossing' | 'setup' | 'slime' | 'chase' | 'boss' | 'count';
   li: number;
   n: number;
   variant: V;
@@ -73,6 +83,7 @@ function Strip<V extends string>({ proto, li, n, variant, variants, go }: {
       <button className={proto === 'slime' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/slime'; }}>slime</button>
       <button className={proto === 'chase' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/chase'; }}>chase</button>
       <button className={proto === 'boss' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/boss'; }}>boss</button>
+      <button className={proto === 'count' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/count'; }}>count</button>
       <span className="lab-gap" />
       <button onClick={() => go((li + n - 1) % n, variant)} aria-label="Previous puzzle">&lt;</button>
       <span>{li + 1}/{n}</span>
@@ -169,6 +180,24 @@ export function LabBossScreen({ li, go }: { li: number; go: (li: number) => void
       variant="beams"
       boss
       top={<Strip proto="boss" li={li} n={n} variant="" variants={[]} go={(l) => go(l)} />}
+      onNext={() => go((li + 1) % n)}
+      onHome={home}
+    />
+  );
+}
+
+export function LabCountScreen({ li, go }: { li: number; go: (li: number) => void }) {
+  const n = LAB_COUNT_LEVELS.length;
+  const level = LAB_COUNT_LEVELS[li];
+  const puzzle = useMemo(() => mustParse(level.grid), [level]);
+  return (
+    <PlayScreen
+      key={level.id}
+      puzzle={puzzle}
+      treat={COUNT_TREATS[li % COUNT_TREATS.length]}
+      sky={HOPCOUNT_SKY}
+      count
+      dots={<Strip proto="count" li={li} n={n} variant="" variants={[]} go={(l) => go(l)} />}
       onNext={() => go((li + 1) % n)}
       onHome={home}
     />
