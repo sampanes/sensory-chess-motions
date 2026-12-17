@@ -17,6 +17,7 @@
 //   #/lab/slime     bedtime's slime, both variants (#/lab/slime/5/glow = puzzle 5, glow); beams is the real one
 //   #/lab/chase     chase the slime: it moves now (#/lab/chase/3 = puzzle 3, #/lab/chase/3/plain = without the split)
 //   #/lab/catch     catch each one: the slime splits and every copy is caught in turn (#/lab/catch/3 = puzzle 3)
+//   #/lab/help      the slime's helpers: they take the friend or step in the way (#/lab/help/3 = puzzle 3)
 //   #/lab/boss      a slime boss for each friend world (#/lab/boss/5 = the knight's)
 //   #/lab/count     count the hops: treat puzzles with a hop budget, for a bigger kid (#/lab/count/3 = puzzle 3)
 
@@ -35,8 +36,8 @@ import { BedtimeWorld } from './BedtimeWorld.tsx';
 import { GrownUps } from './GrownUps.tsx';
 import { FriendsDrawer, Home } from './Home.tsx';
 import {
-  LAB_BOSS_LEVELS, LAB_CATCH_LEVELS, LAB_CHASE_LEVELS, LAB_COUNT_LEVELS, LAB_LEVELS, LAB_SETUP_LEVELS, LAB_SLIME_LEVELS,
-  LabBossScreen, LabCatchScreen, LabChaseScreen, LabCountScreen, LabScreen, LabSetupScreen, LabSlimeScreen,
+  LAB_BOSS_LEVELS, LAB_CATCH_LEVELS, LAB_CHASE_LEVELS, LAB_COUNT_LEVELS, LAB_HELP_LEVELS, LAB_LEVELS, LAB_SETUP_LEVELS, LAB_SLIME_LEVELS,
+  LabBossScreen, LabCatchScreen, LabChaseScreen, LabCountScreen, LabHelpScreen, LabScreen, LabSetupScreen, LabSlimeScreen,
 } from './LabScreen.tsx';
 import { TiptoeScreen } from './TiptoeScreen.tsx';
 import { TiptoeWorld } from './TiptoeWorld.tsx';
@@ -71,6 +72,7 @@ type Route =
   | { screen: 'labSlime'; li: number; variant: SlimeVariant }
   | { screen: 'labChase'; li: number; variant: ChaseVariant }
   | { screen: 'labCatch'; li: number }
+  | { screen: 'labHelp'; li: number }
   | { screen: 'labBoss'; li: number }
   | { screen: 'labCount'; li: number };
 
@@ -109,6 +111,10 @@ function parseHash(hash: string): Route {
     const li = Math.min(Math.max(Number(chase[2] ?? 1) - 1, 0), n - 1);
     if (chase[1] === 'chase') return { screen: 'labChase', li, variant: chase[3] === 'plain' ? 'plain' : 'split' };
     return chase[1] === 'catch' ? { screen: 'labCatch', li } : { screen: 'labBoss', li };
+  }
+  const help = /^#\/lab\/help(?:\/(\d+))?$/.exec(hash);
+  if (help) {
+    return { screen: 'labHelp', li: Math.min(Math.max(Number(help[1] ?? 1) - 1, 0), LAB_HELP_LEVELS.length - 1) };
   }
   const count = /^#\/lab\/count(?:\/(\d+))?$/.exec(hash);
   if (count) {
@@ -266,6 +272,10 @@ export function App() {
 
   if (route.screen === 'labChase') {
     return <LabChaseScreen li={route.li} variant={route.variant} go={(li, v) => go(`#/lab/chase/${li + 1}/${v}`, true)} />;
+  }
+
+  if (route.screen === 'labHelp') {
+    return <LabHelpScreen li={route.li} go={(li) => go(`#/lab/help/${li + 1}`, true)} />;
   }
 
   if (route.screen === 'labCatch') {

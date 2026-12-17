@@ -20,6 +20,8 @@
 //                            one it picks) or plain.
 //   catch     (#/lab/catch)  two-move chase puzzles where the copies stay: the slime splits
 //                            and each copy is caught on its own board, one move each.
+//   helpers   (#/lab/help)   the slime has gray helpers of its own: one move to pop it, but a
+//                            helper may take the friend or step in the way (src/core/helpers.ts).
 //   boss      (#/lab/boss)   a slime boss with a crown for each friend world: a bedtime
 //                            puzzle only that world's friend can finish.
 //   count     (#/lab/count)  treat puzzles for a bigger kid: one footprint per hop of the
@@ -31,12 +33,14 @@ import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
 import { BOSS_LEVELS } from '../content/bosses.ts';
 import { CATCH_LEVELS, CATCH_SKY } from '../content/catch.ts';
 import { CHASE_LEVELS, CHASE_SKY } from '../content/chase.ts';
+import { HELP_LEVELS, HELP_SKY } from '../content/helpers.ts';
 import { HOPCOUNT_LEVELS, HOPCOUNT_SKY } from '../content/hopcount.ts';
 import { WORLDS, type TreatKind } from '../content/worlds.ts';
 import { useMemo } from 'react';
 import { mustParse } from '../core/puzzle.ts';
 import { PlayScreen } from './PlayScreen.tsx';
 import { ChaseScreen } from './ChaseScreen.tsx';
+import { HelpScreen } from './HelpScreen.tsx';
 import { CROSS_LEVELS } from '../content/crossing.ts';
 import { SETUP_LEVELS, SETUP_SKY } from '../content/setup.ts';
 import { CrossScreen } from './CrossScreen.tsx';
@@ -74,6 +78,7 @@ export const LAB_SLIME_LEVELS = BEDTIME_LEVELS;
 export const LAB_CHASE_LEVELS = CHASE_LEVELS;
 export const LAB_BOSS_LEVELS = BOSS_LEVELS;
 export const LAB_CATCH_LEVELS = CATCH_LEVELS;
+export const LAB_HELP_LEVELS = HELP_LEVELS;
 export const LAB_COUNT_LEVELS = HOPCOUNT_LEVELS;
 
 const COUNT_TREATS: readonly TreatKind[] = ['star', 'cupcake', 'apple', 'candy', 'cookie', 'berry', 'carrot'];
@@ -82,7 +87,7 @@ const home = () => window.location.assign(window.location.pathname);
 
 /** The grown-up strip: which prototype, which puzzle, which variant. */
 function Strip<V extends string>({ proto, li, n, variant, variants, go }: {
-  proto: 'crossing' | 'setup' | 'slime' | 'chase' | 'catch' | 'boss' | 'count';
+  proto: 'crossing' | 'setup' | 'slime' | 'chase' | 'catch' | 'help' | 'boss' | 'count';
   li: number;
   n: number;
   variant: V;
@@ -96,6 +101,7 @@ function Strip<V extends string>({ proto, li, n, variant, variants, go }: {
       <button className={proto === 'slime' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/slime'; }}>slime</button>
       <button className={proto === 'chase' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/chase'; }}>chase</button>
       <button className={proto === 'catch' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/catch'; }}>catch</button>
+      <button className={proto === 'help' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/help'; }}>helpers</button>
       <button className={proto === 'boss' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/boss'; }}>boss</button>
       <button className={proto === 'count' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/count'; }}>count</button>
       <span className="lab-gap" />
@@ -230,6 +236,22 @@ export function LabCountScreen({ li, go }: { li: number; go: (li: number) => voi
       sky={HOPCOUNT_SKY}
       count
       dots={<Strip proto="count" li={li} n={n} variant="" variants={[]} go={(l) => go(l)} />}
+      onNext={() => go((li + 1) % n)}
+      onHome={home}
+    />
+  );
+}
+
+export function LabHelpScreen({ li, go }: { li: number; go: (li: number) => void }) {
+  const n = LAB_HELP_LEVELS.length;
+  const level = LAB_HELP_LEVELS[li];
+  return (
+    <HelpScreen
+      key={level.id}
+      grid={level.grid}
+      sky={HELP_SKY}
+      eagerHint={li === 0}
+      top={<Strip proto="help" li={li} n={n} variant="" variants={[]} go={(l) => go(l)} />}
       onNext={() => go((li + 1) % n)}
       onHome={home}
     />

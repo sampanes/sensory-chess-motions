@@ -350,9 +350,24 @@ real checkmate puzzles, one new thing per step, all in the lab:
    try that does not pop its copy. Secretly: what "mate in two" means, an answer to every reply. It
    cannot snowball: the count only goes down after the split.
 Both sets come from the endgame table itself (`node scripts/generate-chase.ts step|catch`: one table
-per board and team covers every way of standing on it). Not built: the slime with helpers of its
-own (a defender that takes the checking friend or blocks), which is chase plus a tiptoe guard.
-Waiting on John's verdict.
+per board and team covers every way of standing on it). John played these (2026-12-17): good.
+
+5. **The slime's helpers** (`#/lab/help`, 12 puzzles in `src/content/helpers.ts`, rules in
+   `src/core/helpers.ts`, built 2026-12-17): gray pieces on the slime's side. One move to pop it, as
+   in rung 1, but a move only wins when no helper can take the friend that hit the slime and none
+   can step into the line of magic. A wrong try is answered so she sees why (the helper hops onto
+   the friend, or steps in the way with a bubble; the slime still eats a lonely friend, oozes copies
+   onto its free squares, or just wiggles when it was not hit), and then the move comes back.
+   Real chess throughout: a helper may only answer if the slime is not hit afterwards (so a pinned
+   helper cannot), helpers wall the slime in like its own pieces (the back-rank checkmate), a
+   friend takes a helper by landing on it and another helper may take back, a helper pawn walks and
+   bites downward, and no move may leave your own king in a helper's reach. Every puzzle has exactly
+   one winning move and at least one "false checkmate" (slime hit, no square of its own, saved by a
+   helper): four where a helper takes, four where one blocks, four with both. Tests prove that, and
+   that every helper and every friend on the board matters. `node scripts/generate-help.ts` makes
+   more (about 770 pass from three million random boards). All twelve were played in headless
+   Chrome. Not built: two-move puzzles with helpers (catch each one, where a reply may also be a
+   helper's move). Waiting on John's verdict.
 
 Considered, not built: a sticker book (John 2026-11-24: worried that churn and saved progress being
 lost, or stickers a kid does not remember earning after a month away, would confuse more than help).

@@ -1387,3 +1387,8 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
 .chase .friend.chase-copy { z-index: 2; transition: left 0.34s ease-in-out, top 0.34s ease-in-out, opacity 0.3s ease-in-out; }
 .chase .friend.chase-copy.gone { opacity: 0; }
 .chase .friend.chase-copy.wait { opacity: 0.4; }
+
+/* The slime's helpers (lab): gray pieces on the slime's side. One a friend lands on pops away. */
+.chase .friend.slime-helper { z-index: 3; }
+.chase .friend.slime-helper.on-top { z-index: 6; }
+.friend.helper-poof { animation: guard-home 0.6s ease-in both; }
