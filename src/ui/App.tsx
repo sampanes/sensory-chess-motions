@@ -15,7 +15,8 @@
 //   #/lab           the lab: prototypes of new ideas, now the team crossing (#/lab/3/spots = puzzle 3, a variant)
 //   #/lab/setup     the lab's second prototype: set up a real board (#/lab/setup/4/copy = puzzle 4, a variant)
 //   #/lab/slime     bedtime's slime, both variants (#/lab/slime/5/glow = puzzle 5, glow); beams is the real one
-//   #/lab/chase     chase the slime: it moves now (#/lab/chase/3 = puzzle 3)
+//   #/lab/chase     chase the slime: it moves now (#/lab/chase/3 = puzzle 3, #/lab/chase/3/plain = without the split)
+//   #/lab/catch     catch each one: the slime splits and every copy is caught in turn (#/lab/catch/3 = puzzle 3)
 //   #/lab/boss      a slime boss for each friend world (#/lab/boss/5 = the knight's)
 //   #/lab/count     count the hops: treat puzzles with a hop budget, for a bigger kid (#/lab/count/3 = puzzle 3)
 
@@ -34,8 +35,8 @@ import { BedtimeWorld } from './BedtimeWorld.tsx';
 import { GrownUps } from './GrownUps.tsx';
 import { FriendsDrawer, Home } from './Home.tsx';
 import {
-  LAB_BOSS_LEVELS, LAB_CHASE_LEVELS, LAB_COUNT_LEVELS, LAB_LEVELS, LAB_SETUP_LEVELS, LAB_SLIME_LEVELS,
-  LabBossScreen, LabChaseScreen, LabCountScreen, LabScreen, LabSetupScreen, LabSlimeScreen,
+  LAB_BOSS_LEVELS, LAB_CATCH_LEVELS, LAB_CHASE_LEVELS, LAB_COUNT_LEVELS, LAB_LEVELS, LAB_SETUP_LEVELS, LAB_SLIME_LEVELS,
+  LabBossScreen, LabCatchScreen, LabChaseScreen, LabCountScreen, LabScreen, LabSetupScreen, LabSlimeScreen,
 } from './LabScreen.tsx';
 import { TiptoeScreen } from './TiptoeScreen.tsx';
 import { TiptoeWorld } from './TiptoeWorld.tsx';
@@ -47,7 +48,7 @@ import { SlimeArt } from './slime.tsx';
 import { today, TODAY_SKY } from './today.ts';
 import { useProgress, WORLD_LEVEL_IDS } from './useProgress.ts';
 import { BossPicture, WorldScreen } from './WorldScreen.tsx';
-import type { LabVariant, SetupVariant } from './LabScreen.tsx';
+import type { ChaseVariant, LabVariant, SetupVariant } from './LabScreen.tsx';
 import { SlimeScreen, type SlimeVariant } from './SlimeScreen.tsx';
 import { SNEAK_MODES, PAWN_MODE, type SneakMode } from './sneakModes.tsx';
 
@@ -68,7 +69,8 @@ type Route =
   | { screen: 'lab'; li: number; variant: LabVariant }
   | { screen: 'labSetup'; li: number; variant: SetupVariant }
   | { screen: 'labSlime'; li: number; variant: SlimeVariant }
-  | { screen: 'labChase'; li: number }
+  | { screen: 'labChase'; li: number; variant: ChaseVariant }
+  | { screen: 'labCatch'; li: number }
   | { screen: 'labBoss'; li: number }
   | { screen: 'labCount'; li: number };
 
@@ -101,11 +103,12 @@ function parseHash(hash: string): Route {
     const li = Math.min(Math.max(Number(slime[1] ?? 1) - 1, 0), LAB_SLIME_LEVELS.length - 1);
     return { screen: 'labSlime', li, variant: slime[2] === 'beams' ? 'beams' : 'glow' };
   }
-  const chase = /^#\/lab\/(chase|boss)(?:\/(\d+))?$/.exec(hash);
+  const chase = /^#\/lab\/(chase|catch|boss)(?:\/(\d+))?(?:\/(split|plain))?$/.exec(hash);
   if (chase) {
-    const n = chase[1] === 'chase' ? LAB_CHASE_LEVELS.length : LAB_BOSS_LEVELS.length;
+    const n = chase[1] === 'chase' ? LAB_CHASE_LEVELS.length : chase[1] === 'catch' ? LAB_CATCH_LEVELS.length : LAB_BOSS_LEVELS.length;
     const li = Math.min(Math.max(Number(chase[2] ?? 1) - 1, 0), n - 1);
-    return chase[1] === 'chase' ? { screen: 'labChase', li } : { screen: 'labBoss', li };
+    if (chase[1] === 'chase') return { screen: 'labChase', li, variant: chase[3] === 'plain' ? 'plain' : 'split' };
+    return chase[1] === 'catch' ? { screen: 'labCatch', li } : { screen: 'labBoss', li };
   }
   const count = /^#\/lab\/count(?:\/(\d+))?$/.exec(hash);
   if (count) {
@@ -262,7 +265,11 @@ export function App() {
   }
 
   if (route.screen === 'labChase') {
-    return <LabChaseScreen li={route.li} go={(li) => go(`#/lab/chase/${li + 1}`, true)} />;
+    return <LabChaseScreen li={route.li} variant={route.variant} go={(li, v) => go(`#/lab/chase/${li + 1}/${v}`, true)} />;
+  }
+
+  if (route.screen === 'labCatch') {
+    return <LabCatchScreen li={route.li} go={(li) => go(`#/lab/catch/${li + 1}`, true)} />;
   }
 
   if (route.screen === 'labBoss') {

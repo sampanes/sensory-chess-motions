@@ -330,6 +330,30 @@ recolored as it is drawn, so the traced art is untouched).
   king closes the gaps. The crowned slime on the home screen opens all seven bosses. Each boss
   also sits at the end of its friend world's picker and follows the last treat puzzle.
 
+**Status (2026-12-17):** the road from bedtime (drop a friend anywhere, the slime stands still) to
+real checkmate puzzles, one new thing per step, all in the lab:
+1. **Walk instead of drop**: chase 1 to 5, one-move finishes; the slime never moves if she is right.
+2. **The slime steps, to the only square left**: eight new chase puzzles (`chase-step-1`..`8`, king
+   and queen, king and rook, two rooks, then queen with rook or knight). Two moves, and the right
+   first move leaves exactly one square, so its step can be seen coming. A test proves that, and
+   that each also offers a loose move to compare. Chase is 20 puzzles now.
+3. **The split** (chase variant, on by default; `#/lab/chase/N/plain` is without): before it steps,
+   the slime oozes a copy onto every square it could step to, one after another, as it does in
+   bedtime when a square is left open. The copies are a count of the ways out (four is loose, one is
+   forced, none is the pop). Then they slide into the square it picks and play goes on. Nothing is
+   undone and nothing gets harder: a pile of slimes to chase would punish a mistake with a bigger
+   job, and no real board has three kings.
+4. **Catch each one** (`#/lab/catch`, 8 puzzles in `src/content/catch.ts`): the copies stay. The
+   right first move leaves two or three, each needing its own finishing move; each copy gets the
+   board in turn, and after a pop the friends slide back to where it split. A first move that leaves
+   a copy with no one-move finish is undone (that copy sticks its tongue out), and so is a finishing
+   try that does not pop its copy. Secretly: what "mate in two" means, an answer to every reply. It
+   cannot snowball: the count only goes down after the split.
+Both sets come from the endgame table itself (`node scripts/generate-chase.ts step|catch`: one table
+per board and team covers every way of standing on it). Not built: the slime with helpers of its
+own (a defender that takes the checking friend or blocks), which is chase plus a tiptoe guard.
+Waiting on John's verdict.
+
 Considered, not built: a sticker book (John 2026-11-24: worried that churn and saved progress being
 lost, or stickers a kid does not remember earning after a month away, would confuse more than help).
 

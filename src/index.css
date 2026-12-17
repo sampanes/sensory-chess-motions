@@ -1381,3 +1381,9 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
 [data-screen='big'] .hop-pip { width: 38px; }
 [data-screen='big'] .hop-pips { gap: 14px 20px; }
 [data-layout='side'] .play .hop-pips { max-width: 100%; gap: 10px 12px; }
+
+/* Chase split (lab): a copy of the slime on every square it could step to. They slide into the
+   one it picks; in "catch each one" the copies still waiting for their turn stay, faint. */
+.chase .friend.chase-copy { z-index: 2; transition: left 0.34s ease-in-out, top 0.34s ease-in-out, opacity 0.3s ease-in-out; }
+.chase .friend.chase-copy.gone { opacity: 0; }
+.chase .friend.chase-copy.wait { opacity: 0.4; }

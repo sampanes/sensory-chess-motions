@@ -154,7 +154,7 @@ const near = (cols: number, a: number, b: number) =>
   Math.max(Math.abs((a % cols) - (b % cols)), Math.abs(Math.floor(a / cols) - Math.floor(b / cols))) <= 1;
 
 /** The kid may move from here: nobody overlaps, the kings are apart, and the slime is not watched. */
-function legalForKid(pz: ChasePuzzle, s: ChaseState): boolean {
+export function legalForKid(pz: ChasePuzzle, s: ChaseState): boolean {
   const all = [s.slime, ...s.friends];
   const wall = walls(pz, s.snacks);
   if (new Set(all).size !== all.length || all.some((pos) => wall[pos])) return false;
@@ -228,14 +228,14 @@ export interface ChaseTable {
 
 export const NEVER = -1;
 
-function indexOf(pz: ChasePuzzle, s: ChaseState): number {
+export function indexOf(pz: ChasePuzzle, s: ChaseState): number {
   const n = pz.rows * pz.cols;
   let i = s.snacks * n + s.slime;
   for (const at of s.friends) i = i * n + at;
   return i;
 }
 
-function stateAt(pz: ChasePuzzle, index: number): ChaseState {
+export function stateAt(pz: ChasePuzzle, index: number): ChaseState {
   const n = pz.rows * pz.cols;
   const friends: number[] = [];
   for (let k = pz.kinds.length - 1; k >= 0; k--) {
@@ -348,4 +348,52 @@ export function bestMove(pz: ChasePuzzle, t: ChaseTable, s: ChaseState): [number
     }
   });
   return best;
+}
+
+/** One square the slime could step to after a kid move, and what waits for it there. */
+export interface Reply {
+  to: number;
+  /** It would eat a friend nobody protects (in the game, that kid move is undone). */
+  eats: boolean;
+  /** Kid moves to checkmate once it stands there, or NEVER. */
+  moves: number;
+}
+
+/**
+ * Every step the slime has after a kid move (`after`: slime to move), in board
+ * order. Empty when it is checkmated or stalemated. The split shows one copy
+ * of the slime per reply: three replies is a loose move, one is a forced one.
+ */
+export function replies(pz: ChasePuzzle, t: ChaseTable, after: ChaseState): Reply[] {
+  return slimeSteps(pz, after).map((to) => {
+    const eats = eatenBy(after, to) >= 0;
+    return { to, eats, moves: eats ? NEVER : movesToWin(pz, t, { ...after, slime: to }) };
+  });
+}
+
+/**
+ * "Catch each one": a first move is good when every copy it leaves can be
+ * popped with one more move. That is what a mate in two means: an answer to
+ * every reply.
+ */
+export function catchesAll(list: readonly Reply[]): boolean {
+  return list.length > 0 && list.every((r) => !r.eats && r.moves === 1);
+}
+
+/** Every first move that wins as quickly as the quickest one: [friend, square] pairs. */
+export function quickestMoves(pz: ChasePuzzle, t: ChaseTable, s: ChaseState): [number, number][] {
+  const out: [number, number][] = [];
+  let bestV = Infinity;
+  pz.kinds.forEach((_, f) => {
+    for (const to of friendMoves(pz, s, f)) {
+      const v = t.slime[indexOf(pz, moveFriend(pz, s, f, to))];
+      if (v === NEVER || v > bestV) continue;
+      if (v < bestV) {
+        bestV = v;
+        out.length = 0;
+      }
+      out.push([f, to]);
+    }
+  });
+  return out;
 }

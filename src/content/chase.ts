@@ -28,6 +28,24 @@ export const CHASE_LEVELS: readonly ChaseLevel[] = [
   { id: 'chase-4', moves: 2, grid: ['.k...', '.....', '.....', '..K..', 'Q....'] },
   // The ladder with a snack in it: the first bite lands next to the slime, and the other rook keeps it safe.
   { id: 'chase-snack-3', moves: 2, grid: ['.....', '.....', '..R..', '.R*..', '...k.'] },
+  // Two moves, and the slime's step can be seen coming: the right first move
+  // leaves it exactly one square (made by `node scripts/generate-chase.ts step`).
+  // KQ: one square left; one right first move
+  { id: 'chase-step-1', moves: 2, grid: ['.....Q', 'k.....', '......', '..K...', '......'] },
+  // KR: one square left; one right first move
+  { id: 'chase-step-2', moves: 2, grid: ['.k...', '.....', 'R..K.', '.....'] },
+  // RR: one square left; one right first move
+  { id: 'chase-step-3', moves: 2, grid: ['..R...', '....R.', 'k.....', '......', '......'] },
+  // KQ, rocks: one square left; one right first move
+  { id: 'chase-step-4', moves: 2, grid: ['....Q', '....K', '.....', '...#.', '....k'] },
+  // KR, rocks: one square left; one right first move
+  { id: 'chase-step-5', moves: 2, grid: ['k#...', '.....', '.....', '..K..', '.R...'] },
+  // RR: one square left; one right first move
+  { id: 'chase-step-6', moves: 2, grid: ['.k...', '.....', '.....', '..RR.'] },
+  // QR: one square left; one right first move
+  { id: 'chase-step-7', moves: 2, grid: ['..k..', '.....', '....R', '.Q...', '.....'] },
+  // QN: one square left; one right first move
+  { id: 'chase-step-8', moves: 2, grid: ['k.....', '....Q.', '......', '.....N', '......'] },
   // The rook ladder: fence a row, then the next.
   { id: 'chase-5', moves: 3, grid: ['..k..', '.....', '.....', 'R....', '....R'] },
   // King and queen with snacks about: the queen eats one, then your king eats one too.

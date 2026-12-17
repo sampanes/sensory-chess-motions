@@ -15,6 +15,11 @@
 //   chase     (#/lab/chase)  the slime moves now: move king and queen (or rooks) one at a
 //                            time and corner it, a real endgame (src/core/chase.ts). Friends
 //                            munch the slime's snacks (captures) on the way.
+//                            Variants: split (a copy of the slime oozes onto every square it
+//                            could step to, a count of the ways out, then they slide into the
+//                            one it picks) or plain.
+//   catch     (#/lab/catch)  two-move chase puzzles where the copies stay: the slime splits
+//                            and each copy is caught on its own board, one move each.
 //   boss      (#/lab/boss)   a slime boss with a crown for each friend world: a bedtime
 //                            puzzle only that world's friend can finish.
 //   count     (#/lab/count)  treat puzzles for a bigger kid: one footprint per hop of the
@@ -24,6 +29,7 @@
 
 import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
 import { BOSS_LEVELS } from '../content/bosses.ts';
+import { CATCH_LEVELS, CATCH_SKY } from '../content/catch.ts';
 import { CHASE_LEVELS, CHASE_SKY } from '../content/chase.ts';
 import { HOPCOUNT_LEVELS, HOPCOUNT_SKY } from '../content/hopcount.ts';
 import { WORLDS, type TreatKind } from '../content/worlds.ts';
@@ -39,6 +45,7 @@ import { SlimeScreen, type SlimeVariant } from './SlimeScreen.tsx';
 
 export type LabVariant = 'plain' | 'spots' | 'steps';
 export type SetupVariant = 'ghosts' | 'copy';
+export type ChaseVariant = 'split' | 'plain';
 
 const VARIANTS: { id: LabVariant; label: string }[] = [
   { id: 'spots', label: 'spots' },
@@ -51,6 +58,11 @@ const SETUP_VARIANTS: { id: SetupVariant; label: string }[] = [
   { id: 'copy', label: 'copy' },
 ];
 
+const CHASE_VARIANTS: { id: ChaseVariant; label: string }[] = [
+  { id: 'split', label: 'split' },
+  { id: 'plain', label: 'plain' },
+];
+
 const SLIME_VARIANTS: { id: SlimeVariant; label: string }[] = [
   { id: 'glow', label: 'glow' },
   { id: 'beams', label: 'beams' },
@@ -61,6 +73,7 @@ export const LAB_SETUP_LEVELS = SETUP_LEVELS;
 export const LAB_SLIME_LEVELS = BEDTIME_LEVELS;
 export const LAB_CHASE_LEVELS = CHASE_LEVELS;
 export const LAB_BOSS_LEVELS = BOSS_LEVELS;
+export const LAB_CATCH_LEVELS = CATCH_LEVELS;
 export const LAB_COUNT_LEVELS = HOPCOUNT_LEVELS;
 
 const COUNT_TREATS: readonly TreatKind[] = ['star', 'cupcake', 'apple', 'candy', 'cookie', 'berry', 'carrot'];
@@ -69,7 +82,7 @@ const home = () => window.location.assign(window.location.pathname);
 
 /** The grown-up strip: which prototype, which puzzle, which variant. */
 function Strip<V extends string>({ proto, li, n, variant, variants, go }: {
-  proto: 'crossing' | 'setup' | 'slime' | 'chase' | 'boss' | 'count';
+  proto: 'crossing' | 'setup' | 'slime' | 'chase' | 'catch' | 'boss' | 'count';
   li: number;
   n: number;
   variant: V;
@@ -82,6 +95,7 @@ function Strip<V extends string>({ proto, li, n, variant, variants, go }: {
       <button className={proto === 'setup' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/setup'; }}>set up</button>
       <button className={proto === 'slime' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/slime'; }}>slime</button>
       <button className={proto === 'chase' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/chase'; }}>chase</button>
+      <button className={proto === 'catch' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/catch'; }}>catch</button>
       <button className={proto === 'boss' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/boss'; }}>boss</button>
       <button className={proto === 'count' ? 'on' : ''} onClick={() => { window.location.hash = '#/lab/count'; }}>count</button>
       <span className="lab-gap" />
@@ -151,16 +165,34 @@ export function LabSlimeScreen({ li, variant, go }: { li: number; variant: Slime
   );
 }
 
-export function LabChaseScreen({ li, go }: { li: number; go: (li: number) => void }) {
+export function LabChaseScreen({ li, variant, go }: { li: number; variant: ChaseVariant; go: (li: number, v: ChaseVariant) => void }) {
   const n = LAB_CHASE_LEVELS.length;
   const level = LAB_CHASE_LEVELS[li];
   return (
     <ChaseScreen
-      key={level.id}
+      key={`${level.id}-${variant}`}
       grid={level.grid}
       sky={CHASE_SKY}
+      split={variant === 'split'}
       eagerHint={li === 0}
-      top={<Strip proto="chase" li={li} n={n} variant="" variants={[]} go={(l) => go(l)} />}
+      top={<Strip proto="chase" li={li} n={n} variant={variant} variants={CHASE_VARIANTS} go={go} />}
+      onNext={() => go((li + 1) % n, variant)}
+      onHome={home}
+    />
+  );
+}
+
+export function LabCatchScreen({ li, go }: { li: number; go: (li: number) => void }) {
+  const n = LAB_CATCH_LEVELS.length;
+  const level = LAB_CATCH_LEVELS[li];
+  return (
+    <ChaseScreen
+      key={level.id}
+      grid={level.grid}
+      sky={CATCH_SKY}
+      catchEach
+      eagerHint={li === 0}
+      top={<Strip proto="catch" li={li} n={n} variant="" variants={[]} go={(l) => go(l)} />}
       onNext={() => go((li + 1) % n)}
       onHome={home}
     />

@@ -9,11 +9,23 @@
 // A friend moved next to the slime that IS protected: the slime lunges and
 // bonks off the magic bubble its protector throws around it, as in bedtime.
 // Snacks are the slime's own; a friend that lands on one munches it.
+//
+// `split` (a lab variant): before it steps, the slime oozes a copy onto EVERY
+// square it could step to, as it does in bedtime when a square is left open.
+// The copies are a count of the ways out: then they slide into the one square
+// it picks, and play goes on as usual.
+//
+// `catchEach` (#/lab/catch): the copies stay. The first move is good when every
+// copy can be popped with one more move; then each copy gets its own turn on
+// its own board, and after a pop the friends slide back to where the split
+// happened. A copy that cannot be popped in one sticks its tongue out and the
+// first move comes back. A finishing try that does not pop the copy comes back too.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import {
-  asMate, bestMove, eatenBy, friendMoves, friendsIn, hasSnack, moveFriend, mustParseChase, slimeChoice, snackAt, solveChase, statusOf,
-  type ChaseState, type ChaseTable,
+  asMate, bestMove, catchesAll, eatenBy, friendMoves, friendsIn, hasSnack, moveFriend, mustParseChase, replies, slimeChoice, snackAt,
+  solveChase, statusOf,
+  type ChaseState, type ChaseTable, type Reply,
 } from '../core/chase.ts';
 import { beams as beamsOf, defenders, touchesKing } from '../core/mate.ts';
 import type { Beam } from '../core/mate.ts';
@@ -42,6 +54,14 @@ const UNDO_MS = 1700;
 const THWART_MS = 1550;
 /** When the lunging slime meets the bubble. */
 const BONK_MS = 950;
+/** The split: each copy oozes out a beat after the one before, so they can be counted. */
+const COPY_STAGGER_MS = 150;
+const COPY_OOZE_MS = 600;
+const COPY_HOLD_MS = 550;
+/** A copy that cannot be caught sticks its tongue out this long before the move comes back. */
+const TONGUE_MS = 1300;
+/** A finishing try that did not pop the copy: the slime wiggles, then the friend goes back. */
+const DODGE_MS = 750;
 /** Snacks on the board, in order. */
 const SNACKS: readonly TreatKind[] = ['berry', 'cupcake', 'cookie'];
 
@@ -52,11 +72,24 @@ const bitsIn = (mask: number) => {
 };
 
 /** What the slime is doing right now. */
-type Act = 'none' | 'eat' | 'nyah' | 'zap' | 'hit' | 'pop';
+type Act = 'none' | 'eat' | 'nyah' | 'zap' | 'hit' | 'pop' | 'dodge';
 
-export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }: {
+/** A copy of the slime on a square it could step to. `id` is that square; `at` is where it is drawn. */
+interface Copy {
+  id: number;
+  at: number;
+  from: number;
+  n: number;
+  look: 'fresh' | 'wait' | 'nyah' | 'gone';
+}
+
+export function ChaseScreen({ grid, sky, split, catchEach, eagerHint, top, onWin, onNext, onHome }: {
   grid: readonly string[];
   sky: string;
+  /** Show a copy on every square the slime could step to, before it steps. */
+  split?: boolean;
+  /** The copies stay, and each is caught on its own board (two-move puzzles). */
+  catchEach?: boolean;
   eagerHint?: boolean;
   top?: ReactNode;
   onWin?: (own: boolean) => void;
@@ -86,6 +119,11 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
   const [gulp, setGulp] = useState<number | null>(null);
   /** Bumps when snacks come back (start over, or an undone move), so they pop in. */
   const [round, setRound] = useState(0);
+  const [copies, setCopies] = useState<Copy[]>([]);
+  /** The slime itself is squashed away while only its copies show. */
+  const [hidden, setHidden] = useState(false);
+  /** Catch each one: the position at the split, the copies' squares, and whose turn it is. */
+  const [branch, setBranch] = useState<{ base: ChaseState; steps: number[]; cur: number } | null>(null);
   const layer = useRef<HTMLDivElement>(null);
   const pressed = useRef<number | null>(null);
   const hinted = useRef(false);
@@ -151,22 +189,77 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
   const win = (after: ChaseState) => {
     const fr = friendsIn(pz, after);
     const list = beamsOf(asMate(pz, after), fr);
+    const more = branch !== null && branch.cur + 1 < branch.steps.length;
     setZap({ beams: list, friends: fr });
     setAct('zap');
-    onWin?.(!hinted.current);
+    if (!more) onWin?.(!hinted.current);
     list.slice(0, 10).forEach((_, i) => later(() => sfx.zap(i), i * BEAM_STAGGER_MS + 60));
     const land = list.length * BEAM_STAGGER_MS + BEAM_DRAW_MS;
     later(() => setAct('hit'), land);
     later(() => {
       setAct('pop');
       sfx.splat();
-      setSaid('Checkmate! The slime pops.');
+      setSaid(more ? 'Checkmate! That copy pops. Now the next one.' : 'Checkmate! The slime pops.');
     }, land + 650);
+    if (more) {
+      // Back to where it split: the friends slide home and the next copy takes its turn.
+      later(() => {
+        const cur = branch!.cur + 1;
+        setBranch({ ...branch!, cur });
+        setZap(null);
+        setAct('none');
+        setS({ ...branch!.base, slime: branch!.steps[cur] });
+        setCopies((cs) => cs.filter((c) => c.id !== branch!.steps[cur]));
+        if (after.snacks !== branch!.base.snacks) {
+          setGulp(null);
+          setRound((r) => r + 1);
+        }
+        setBusy(false);
+        sfx.rewind();
+      }, land + 1350);
+      return;
+    }
     later(() => {
       setWon(true);
       sfx.win();
     }, land + 1150);
     later(() => setShowGo(true), land + 2350);
+  };
+
+  /** A copy oozes onto each square, one after another. Returns how long until all have been seen. */
+  const showCopies = (squares: readonly number[], from: number): number => {
+    setCopies(squares.map((at, n) => ({ id: at, at, from, n, look: 'fresh' })));
+    squares.forEach((_, n) => later(() => sfx.cover(n), n * COPY_STAGGER_MS + 120));
+    return (squares.length - 1) * COPY_STAGGER_MS + COPY_OOZE_MS + COPY_HOLD_MS;
+  };
+
+  /** Catch each one, after the first move: the slime splits into a copy for every step it has. */
+  const splitForCatch = (before: ChaseState, after: ChaseState, list: readonly Reply[], refill: boolean) => {
+    setHidden(true);
+    const hold = showCopies(list.map((r) => r.to), after.slime);
+    if (catchesAll(list)) {
+      later(() => {
+        const steps = list.map((r) => r.to);
+        setBranch({ base: after, steps, cur: 0 });
+        setCopies((cs) => cs.filter((c) => c.id !== steps[0]).map((c) => ({ ...c, look: 'wait' })));
+        setS({ ...after, slime: steps[0] });
+        setHidden(false);
+        setBusy(false);
+      }, hold);
+      return;
+    }
+    // A copy that cannot be popped in one move sticks its tongue out; then the first move comes back.
+    later(() => {
+      setCopies((cs) => cs.map((c) => (list.find((r) => r.to === c.id)?.moves === 1 ? c : { ...c, look: 'nyah' })));
+      sfx.raspberry();
+      setSaid('A copy got away: it cannot be caught in one move from there.');
+    }, hold);
+    later(() => setCopies((cs) => cs.map((c) => ({ ...c, at: after.slime, look: 'gone' }))), hold + TONGUE_MS);
+    later(() => {
+      setCopies([]);
+      setHidden(false);
+      undo(before, refill);
+    }, hold + TONGUE_MS + SLIDE_MS);
   };
 
   const move = (i: number, to: number) => {
@@ -213,8 +306,8 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
       const step = slimeChoice(pz, table(), after);
       if (step === null) return; // cannot happen: no steps is mate or stalemate
       const victim = eatenBy(after, step);
-      setS({ ...after, slime: step });
       if (victim >= 0) {
+        setS({ ...after, slime: step });
         setAct('eat');
         sfx.gobble();
         later(() => setEaten(victim), SLIDE_MS - 60);
@@ -222,6 +315,33 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
         later(() => undo(before, munched >= 0), SLIDE_MS + UNDO_MS);
         return;
       }
+      if (branch) {
+        // A copy's own board: one move was all it needed, and this was not it.
+        setAct('dodge');
+        sfx.nudge();
+        setSaid('Not caught: try another move.');
+        later(() => undo(before, munched >= 0), DODGE_MS);
+        return;
+      }
+      if (catchEach) {
+        splitForCatch(before, after, replies(pz, table(), after), munched >= 0);
+        return;
+      }
+      if (split) {
+        // Every way out, counted; then they all slide into the one it takes.
+        const hold = showCopies(replies(pz, table(), after).map((r) => r.to), after.slime);
+        later(() => {
+          setCopies((cs) => cs.map((c) => (c.id === step ? c : { ...c, at: step, look: 'gone' })));
+          setS({ ...after, slime: step });
+          sfx.hop('king');
+        }, hold);
+        later(() => {
+          setCopies([]);
+          setBusy(false);
+        }, hold + SLIDE_MS + 40);
+        return;
+      }
+      setS({ ...after, slime: step });
       sfx.hop('king');
       later(() => setBusy(false), SLIDE_MS);
     }, SLIDE_MS + SLIME_THINK_MS + wait);
@@ -274,6 +394,9 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
     setSaid('');
     setReach(null);
     setBonked(false);
+    setCopies([]);
+    setHidden(false);
+    setBranch(null);
     if (s.snacks !== pz.start.snacks) {
       setGulp(null);
       setRound((r) => r + 1);
@@ -289,12 +412,12 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
   const standing = !busy && !won ? beamsOf(mate, friends) : [];
   const standingSparks = [...new Set(standing.map((b) => b.to))];
   let mood: SlimeMood = status === 'check' ? 'scared' : 'idle';
-  if (act === 'eat') mood = 'smug';
+  if (act === 'eat' || act === 'dodge') mood = 'smug';
   if (act === 'nyah') mood = 'nyah';
   if (act === 'zap') mood = 'scared';
   if (act === 'hit') mood = 'hit';
   if (reach) mood = bonked ? 'hit' : 'smug';
-  const slimeAnim = reach ? 'lunge' : act === 'nyah' ? 'nyah' : act === 'hit' ? 'flinch' : act === 'eat' ? 'dance' : 'bob';
+  const slimeAnim = hidden ? 'split-away' : reach ? 'lunge' : act === 'nyah' ? 'nyah' : act === 'hit' ? 'flinch' : act === 'eat' || act === 'dodge' ? 'dance' : 'bob';
   const lunge = reach
     ? {
       '--lx': `${((reach.at % pz.cols) - (s.slime % pz.cols)) * 30}%`,
@@ -359,8 +482,25 @@ export function ChaseScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }
               ))}
             </svg>
 
+            {copies.map((c) => (
+              <div key={`c${c.id}`} className={`friend chase-piece chase-copy ${c.look}`} style={cellStyle(c.at)}>
+                <div className={`friend-body ${c.look === 'nyah' ? 'nyah' : ''}`}>
+                  <div
+                    className="ooze"
+                    style={{
+                      '--dx': `${((c.from % pz.cols) - (c.id % pz.cols)) * 100}%`,
+                      '--dy': `${(Math.floor(c.from / pz.cols) - Math.floor(c.id / pz.cols)) * 100}%`,
+                      animationDelay: `${c.n * COPY_STAGGER_MS}ms`,
+                    } as CSSProperties}
+                  >
+                    <SlimeArt mood={c.look === 'nyah' ? 'nyah' : c.look === 'wait' ? 'idle' : 'scared'} className="fill" />
+                  </div>
+                </div>
+              </div>
+            ))}
+
             {act !== 'pop' && !won && (
-              <div className={`friend chase-piece ${act === 'eat' ? 'on-top' : ''}`} style={cellStyle(s.slime)}>
+              <div key={`slime-${branch ? branch.cur : 'one'}`} className={`friend chase-piece ${act === 'eat' ? 'on-top' : ''}`} style={cellStyle(s.slime)}>
                 <div key={`s-${act}-${slimeAnim}`} className={`friend-body ${slimeAnim}`} style={lunge}>
                   <SlimeArt mood={mood} className="fill" />
                 </div>

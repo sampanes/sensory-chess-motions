@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BOSS_LEVELS } from '../src/content/bosses.ts';
+import { CATCH_LEVELS } from '../src/content/catch.ts';
 import { CHASE_LEVELS } from '../src/content/chase.ts';
 import { WORLDS } from '../src/content/worlds.ts';
 import {
-  bestMove, eatenBy, friendMoves, movesToWin, moveFriend, mustParseChase, NEVER, parseChase, slimeChoice, slimeSteps,
-  solveChase, statusOf, type ChasePuzzle, type ChaseState,
+  bestMove, catchesAll, eatenBy, friendMoves, movesToWin, moveFriend, mustParseChase, NEVER, parseChase, quickestMoves, replies,
+  slimeChoice, slimeSteps, solveChase, statusOf, type ChasePuzzle, type ChaseState,
 } from '../src/core/chase.ts';
 import { mustParseMate, solveMate } from '../src/core/mate.ts';
 import { KIND_BY_CHAR } from '../src/core/puzzle.ts';
@@ -132,5 +133,84 @@ test('every boss can be finished, with its own world\'s friend', () => {
     if (boss.world !== 'friends') {
       assert.ok([...boss.tray].every((ch) => KIND_BY_CHAR[ch] === world.faces[0]), `${boss.id}: only the ${boss.world} in the tray`);
     }
+  }
+});
+
+test('replies: one per square the slime could step to, with what waits there', () => {
+  // King and queen, two moves. Queen up the side: the slime keeps two squares, and one of them is a long chase.
+  const pz = mustParseChase(['.k...', '.....', '.....', '..K..', 'Q....']);
+  const t = solveChase(pz);
+  // Checkmate leaves it no step at all (the game never asks then; the list is just empty).
+  const done = mustParseChase(['..k..', '.....', '..K..', '.....', 'Q....']);
+  assert.deepEqual(replies(done, solveChase(done), moveFriend(done, done.start, 1, at(done, 1, 2))), []);
+  const loose = replies(pz, t, moveFriend(pz, pz.start, 1, at(pz, 4, 4)));
+  assert.ok(loose.length >= 2 && loose.every((r) => !r.eats && r.moves !== NEVER));
+  assert.ok(!catchesAll(loose), 'a loose move is not a catch');
+  assert.ok(!catchesAll([]), 'no copies is not a catch (that is checkmate or stalemate)');
+  // A queen left beside the slime with nobody protecting it: that reply eats.
+  const lonely = mustParseChase(['..k..', '.....', '.....', 'K....', '....Q']);
+  const eaten = replies(lonely, solveChase(lonely), moveFriend(lonely, lonely.start, 1, at(lonely, 0, 3)));
+  assert.ok(eaten.some((r) => r.eats && r.moves === NEVER));
+  assert.ok(!catchesAll(eaten));
+});
+
+test('step levels: the right first move leaves the slime exactly one square, and a loose move is on offer', () => {
+  const steps = CHASE_LEVELS.filter((l) => l.id.startsWith('chase-step-'));
+  assert.equal(steps.length, 8);
+  for (const level of steps) {
+    const pz = mustParseChase(level.grid);
+    const t = solveChase(pz);
+    assert.equal(movesToWin(pz, t, pz.start), 2, level.id);
+    const keys = quickestMoves(pz, t, pz.start);
+    assert.ok(keys.length >= 1 && keys.length <= 2, `${level.id}: ${keys.length} right first moves`);
+    for (const [f, to] of keys) {
+      const list = replies(pz, t, moveFriend(pz, pz.start, f, to));
+      assert.equal(list.length, 1, `${level.id}: the slime has ${list.length} squares after the right move`);
+      assert.ok(catchesAll(list), `${level.id}: its one square is a one-move finish`);
+    }
+    const loose = pz.kinds.some((_, f) => friendMoves(pz, pz.start, f).some((to) => replies(pz, t, moveFriend(pz, pz.start, f, to)).length >= 2));
+    assert.ok(loose, `${level.id}: no move lets it loose, so there is nothing to compare`);
+  }
+});
+
+test('catch levels: the right first move splits the slime in two or three, and each copy needs its own finish', () => {
+  assert.equal(CATCH_LEVELS.length, 8);
+  const ids = new Set(CHASE_LEVELS.map((l) => l.id));
+  let last = 0;
+  for (const level of CATCH_LEVELS) {
+    assert.ok(!ids.has(level.id), `duplicate id ${level.id}`);
+    ids.add(level.id);
+    const pz = mustParseChase(level.grid);
+    const t = solveChase(pz);
+    assert.equal(movesToWin(pz, t, pz.start), level.moves, level.id);
+    assert.equal(level.moves, 2, level.id);
+    const keys = quickestMoves(pz, t, pz.start);
+    assert.ok(keys.length >= 1 && keys.length <= 2, `${level.id}: ${keys.length} right first moves`);
+    let most = 0;
+    for (const [f, to] of keys) {
+      const after = moveFriend(pz, pz.start, f, to);
+      const list = replies(pz, t, after);
+      assert.ok(list.length >= 2 && list.length <= 3, `${level.id}: ${list.length} copies`);
+      assert.ok(catchesAll(list), `${level.id}: a copy cannot be caught in one`);
+      most = Math.max(most, list.length);
+      // Each copy really is one move from popped, and no single move pops them all.
+      const finishes = list.map((r) => {
+        const board = { ...after, slime: r.to };
+        const ways = quickestMoves(pz, t, board);
+        assert.ok(ways.length > 0 && ways.every(([ff, tt]) => statusOf(pz, moveFriend(pz, board, ff, tt)) === 'mate'), `${level.id}: copy on ${r.to}`);
+        return new Set(ways.map(([ff, tt]) => `${ff}:${tt}`));
+      });
+      assert.ok(![...finishes[0]].some((m) => finishes.every((set) => set.has(m))), `${level.id}: one move pops every copy`);
+    }
+    assert.ok(most >= last, `${level.id}: fewer copies than the level before`);
+    last = most;
+    // The hint hand: its first move is a right one, and a wrong first move exists to be taken back.
+    const way = bestMove(pz, t, pz.start)!;
+    assert.ok(catchesAll(replies(pz, t, moveFriend(pz, pz.start, way[0], way[1]))), `${level.id}: the hint is not a catch`);
+    const wrong = pz.kinds.some((_, f) => friendMoves(pz, pz.start, f).some((to) => {
+      const list = replies(pz, t, moveFriend(pz, pz.start, f, to));
+      return list.length > 0 && !catchesAll(list);
+    }));
+    assert.ok(wrong, `${level.id}: every move is right`);
   }
 });
