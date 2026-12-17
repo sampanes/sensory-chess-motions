@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HELP_LEVELS } from '../src/content/helpers.ts';
+import { HELP2_LEVELS } from '../src/content/helpers2.ts';
 import {
-  GONE, answerTo, falseMates, friendMoves, helperMoves, moveFriend, mustParseHelp, parseHelp, slimeHit, winningMoves,
+  GONE, answerTo, branches, catchesAll, falseMates, friendMoves, helperMoves, moveFriend, mustParseHelp, parseHelp,
+  sideReplies, slimeHit, slimeSteps, twoMovePlans, winningMoves,
   type HelpPuzzle, type HelpState,
 } from '../src/core/helpers.ts';
 
@@ -105,6 +107,88 @@ test('every helper level: one winning move, a false checkmate of its lesson, and
     });
     if (pz.kinds.length > 1) {
       pz.kinds.forEach((_, i) => assert.equal(winningMoves(pz, without(s, 'friends', i)).length, 0, `${level.id}: friend ${i} is not needed`));
+    }
+  }
+});
+
+test('two moves: a forced block, then the friend takes the blocker and it is checkmate', () => {
+  const pz = mustParseHelp(['......', '...Q..', '....K.', '..r...', '....k.']);
+  assert.deepEqual(winningMoves(pz, pz.start), [], 'nothing wins at once');
+  // The queen slides to the bottom row; the slime has no square, so the helper rook must step in.
+  assert.deepEqual(twoMovePlans(pz, pz.start), [[0, at(pz, 4, 0)]]);
+  const list = branches(pz, after(pz, 0, 4, 0));
+  assert.deepEqual(list.map((b) => b.reply), [{ kind: 'helper', helper: 0, to: at(pz, 4, 2), takes: -1 }]);
+  assert.deepEqual(list[0].wins, [[0, at(pz, 4, 2)]]);
+  assert.deepEqual(list[0].s.helpers, [at(pz, 4, 2)]);
+  assert.ok(catchesAll(list));
+  // A first move with an answer that has no finish is not a plan.
+  const loose = branches(pz, after(pz, 0, 1, 4));
+  assert.ok(loose.length > 0 && !catchesAll(loose));
+  assert.ok(!catchesAll([]), 'no answer at all is checkmate or a stuck slime, not a plan');
+});
+
+test('two moves: the slime steps or a helper blocks, and each answer has its own finish', () => {
+  // The knight hops away and the queen behind it hits the slime.
+  const pz = mustParseHelp(['.Q...', '..N..', '.....', '...rk']);
+  assert.deepEqual(twoMovePlans(pz, pz.start), [[1, at(pz, 3, 1)]]);
+  const list = branches(pz, after(pz, 1, 3, 1));
+  assert.deepEqual(list.map((b) => b.reply), [
+    { kind: 'step', to: at(pz, 2, 4), eats: -1 },
+    { kind: 'helper', helper: 0, to: at(pz, 2, 3), takes: -1 },
+  ]);
+  // After a step the slime stands somewhere new, and the finish is found from there.
+  assert.equal(list[0].pz.slime, at(pz, 2, 4));
+  assert.deepEqual(list[0].wins, [[0, at(pz, 0, 4)]]);
+  assert.deepEqual(list[1].wins, [[0, at(pz, 2, 3)]]);
+});
+
+test('two moves: a slime with no square that is not hit must move a helper', () => {
+  const pz = mustParseHelp(['p...', '....', '.R..', '....', 'kN..']);
+  const quiet = after(pz, 1, 2, 2);
+  assert.ok(!slimeHit(pz, quiet) && slimeSteps(pz, quiet).length === 0);
+  assert.deepEqual(sideReplies(pz, quiet), [{ kind: 'helper', helper: 0, to: at(pz, 1, 0), takes: -1 }]);
+  assert.deepEqual(twoMovePlans(pz, pz.start), [[1, at(pz, 2, 2)]]);
+  // Without the pawn the same move leaves nothing to move, and that is not a win.
+  const bare = without(pz.start, 'helpers', 0);
+  assert.deepEqual(sideReplies(pz, moveFriend(pz, bare, 1, at(pz, 2, 2))), []);
+  assert.deepEqual(twoMovePlans(pz, bare), []);
+});
+
+test('every two-move helper level: one right first move, a helper among the answers, each answer its own finish', () => {
+  assert.equal(HELP2_LEVELS.length, 12);
+  const ids = new Set<string>();
+  const key = (list: [number, number][]) => list.map((m) => m.join(':')).sort().join(' ');
+  for (const level of HELP2_LEVELS) {
+    assert.ok(!ids.has(level.id), `duplicate id ${level.id}`);
+    ids.add(level.id);
+    const pz = mustParseHelp(level.grid);
+    const s = pz.start;
+    assert.ok(!helperMoves(pz, s).some((m) => m.takes >= 0), `${level.id}: a friend can be taken before the first move`);
+    assert.ok(!slimeSteps(pz, s).some((pos) => s.friends.includes(pos)), `${level.id}: the slime can eat a friend before the first move`);
+    assert.deepEqual(winningMoves(pz, s), [], `${level.id}: a move wins at once`);
+    const plans = twoMovePlans(pz, s);
+    assert.equal(plans.length, 1, `${level.id}: ${plans.length} right first moves`);
+    const list = branches(pz, moveFriend(pz, s, plans[0][0], plans[0][1]));
+    assert.ok(catchesAll(list), `${level.id}: an answer has no finish`);
+    assert.equal(list.length, level.answers, `${level.id}: answers`);
+    assert.ok(list.some((b) => b.reply.kind === 'helper'), `${level.id}: no helper among the answers`);
+    for (const b of list) {
+      const pawnHome = b.reply.kind === 'helper' && pz.helpers[b.reply.helper] === 'pawn' && b.reply.to >= (pz.rows - 1) * pz.cols;
+      assert.ok(!pawnHome, `${level.id}: a helper pawn reaches the bottom row`);
+    }
+    if (list.length > 1) {
+      const shared = list[0].wins.some(([f, to]) => list.every((b) => b.wins.some(([g, t]) => f === g && to === t)));
+      assert.ok(!shared, `${level.id}: one second move finishes every answer`);
+    }
+    pz.helpers.forEach((_, h) => {
+      const bare = without(s, 'helpers', h);
+      assert.ok(winningMoves(pz, bare).length > 0 || key(twoMovePlans(pz, bare)) !== key(plans), `${level.id}: helper ${h} changes nothing`);
+    });
+    if (pz.kinds.length > 1) {
+      pz.kinds.forEach((_, i) => {
+        const alone = without(s, 'friends', i);
+        assert.ok(winningMoves(pz, alone).length === 0 && twoMovePlans(pz, alone).length === 0, `${level.id}: friend ${i} is not needed`);
+      });
     }
   }
 });

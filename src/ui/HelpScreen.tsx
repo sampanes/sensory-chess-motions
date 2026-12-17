@@ -9,10 +9,20 @@
 //   - the slime oozes a copy onto every square it could step to, tongues out,
 //   - or it was not hit at all, and wiggles.
 // A friend that lands on a helper sends the helper home.
+//
+// `two` (#/lab/help2): two moves. After the kid's first move the slime's side
+// takes a real turn (the slime steps, or a helper moves), and the second move
+// must be checkmate. When the slime's side has several answers they all show
+// at once, faint (a slime copy on a square it could step to, a ghost helper
+// where a helper could go), and then come true one at a time: the kid pops the
+// slime after each, and the board goes back to just after the first move for
+// the next one. A first move that leaves an answer with no finish plays that
+// answer, the slime sticks its tongue out, and everything comes back.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import {
-  GONE, answerTo, asMate, friendMoves, liveFriends, moveFriend, mustParseHelp, winningMoves, type HelpState,
+  GONE, answerTo, asMate, branches, catchesAll, friendMoves, liveFriends, moveFriend, mustParseHelp, slimeHit,
+  twoMovePlans, winningMoves, type Branch, type HelpPuzzle, type HelpState,
 } from '../core/helpers.ts';
 import { beams as beamsOf } from '../core/mate.ts';
 import type { Beam } from '../core/mate.ts';
@@ -43,8 +53,12 @@ const COPY_HOLD_MS = 450;
 const TONGUE_MS = 1200;
 const DODGE_MS = 800;
 const POOF_MS = 600;
+/** Two moves: how long the slime side's answer takes to play before the kid's turn. */
+const REPLY_MS = SLIDE_MS + 650;
+/** Two moves: the beat between one answer popped and the next one starting. */
+const NEXT_MS = 500;
 
-type Act = 'none' | 'eat' | 'zap' | 'hit' | 'pop' | 'dodge';
+type Act = 'none' | 'eat' | 'zap' | 'hit' | 'pop' | 'dodge' | 'nyah';
 
 interface Copy {
   id: number;
@@ -53,20 +67,49 @@ interface Copy {
   look: 'fresh' | 'nyah' | 'gone';
 }
 
-export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }: {
+/** Two moves: an answer the slime's side could make, shown faint until its turn. */
+interface Ghost {
+  n: number;
+  at: number;
+  /** The helper that would move there, or -1 for a copy of the slime. */
+  helper: number;
+  look: 'fresh' | 'wait';
+}
+
+/** Two moves, after a right first move: the answers, and which one is on the board. */
+interface Stage {
+  /** The board after the first move, before any answer. */
+  base: HelpState;
+  list: Branch[];
+  cur: number;
+}
+
+/** Where a wrong move goes back to. */
+interface Spot {
+  home: number;
+  s: HelpState;
+}
+
+export function HelpScreen({ grid, sky, two, eagerHint, top, onWin, onNext, onHome }: {
   grid: readonly string[];
   sky: string;
+  two?: boolean;
   eagerHint?: boolean;
   top?: ReactNode;
   onWin?: (own: boolean) => void;
   onNext?: () => void;
   onHome: () => void;
 }) {
-  const pz = useMemo(() => mustParseHelp(grid), [grid]);
+  const pz0 = useMemo(() => mustParseHelp(grid), [grid]);
   const later = useTimers();
-  const [s, setS] = useState<HelpState>(pz.start);
-  /** The slime only leaves its square to eat a friend; then the move comes back. */
-  const [slimeAt, setSlimeAt] = useState(pz.slime);
+  /** The slime's square. It only changes in two-move puzzles, when the slime's answer is a step. */
+  const [home, setHome] = useState(pz0.slime);
+  const pz: HelpPuzzle = useMemo(() => (home === pz0.slime ? pz0 : { ...pz0, slime: home }), [pz0, home]);
+  const [s, setS] = useState<HelpState>(pz0.start);
+  /** Where the slime is drawn: off its square only while it eats a friend and the move comes back. */
+  const [slimeAt, setSlimeAt] = useState(pz0.slime);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [ghosts, setGhosts] = useState<Ghost[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [act, setAct] = useState<Act>('none');
@@ -74,7 +117,7 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
   /** The friend a helper (or the slime) just took: it fades. */
   const [taken, setTaken] = useState<number | null>(null);
   /** The helper answering right now, and how. */
-  const [answering, setAnswering] = useState<{ helper: number; how: 'take' | 'block' } | null>(null);
+  const [answering, setAnswering] = useState<{ helper: number; how: 'take' | 'block' | 'move' } | null>(null);
   /** A helper a friend just landed on: it pops away from that square. */
   const [poof, setPoof] = useState<{ helper: number; at: number } | null>(null);
   const [copies, setCopies] = useState<Copy[]>([]);
@@ -111,14 +154,14 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
   useEffect(() => {
     if (won || busy) return;
     const t = window.setTimeout(() => {
-      const way = winningMoves(pz, s)[0];
+      const way = (two && !stage ? twoMovePlans(pz, s) : winningMoves(pz, s))[0];
       if (way) {
         hinted.current = true;
         setHint(way);
       }
     }, eagerHint && !tried ? EAGER_HINT_MS : HINT_MS);
     return () => window.clearTimeout(t);
-  }, [won, busy, s, idleKey, eagerHint, tried, pz]);
+  }, [won, busy, s, idleKey, eagerHint, tried, pz, two, stage]);
 
   const touched = () => {
     wakeAudio();
@@ -127,9 +170,10 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
   };
 
   /** Back to the position before the kid's move: everyone slides home. */
-  const undo = (to: HelpState) => {
-    setS(to);
-    setSlimeAt(pz.slime);
+  const undo = (to: Spot) => {
+    setS(to.s);
+    setHome(to.home);
+    setSlimeAt(to.home);
     setAct('none');
     setTaken(null);
     setAnswering(null);
@@ -139,12 +183,95 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
     sfx.rewind();
   };
 
+  /** Two moves: one answer of the slime's side comes true on the board. `from` is the board before it. */
+  const playReply = (b: Branch, from: HelpState) => {
+    const r = b.reply;
+    if (r.kind === 'step') {
+      setHome(r.to);
+      setSlimeAt(r.to);
+      if (r.eats >= 0) {
+        setAct('eat');
+        sfx.gobble();
+        later(() => setTaken(r.eats), SLIDE_MS - 60);
+        setSaid('The slime eats a friend.');
+      } else {
+        sfx.cover(0);
+        setSaid('The slime steps aside.');
+      }
+      return;
+    }
+    const how = r.takes >= 0 ? 'take' : slimeHit(pz0, from) ? 'block' : 'move';
+    setAnswering({ helper: r.helper, how });
+    setS({ ...from, helpers: from.helpers.map((at, h) => (h === r.helper ? r.to : at)) });
+    sfx.hop(pz0.helpers[r.helper]);
+    if (r.takes >= 0) later(() => { setTaken(r.takes); sfx.shoo(); }, SLIDE_MS - 60);
+    else if (how === 'block') later(() => sfx.boing(), SLIDE_MS);
+    setSaid(how === 'take' ? 'A helper takes a friend.' : how === 'block' ? 'A helper steps in the way.' : 'A helper moves.');
+  };
+
+  /** Two moves: answer `st.cur` comes true, and then it is the kid's turn again. */
+  const begin = (st: Stage) => {
+    const b = st.list[st.cur];
+    setStage(st);
+    setGhosts((gs) => gs.filter((g) => g.n !== st.cur).map((g) => ({ ...g, look: 'wait' })));
+    playReply(b, st.base);
+    later(() => {
+      setS(b.s);
+      setTaken(null);
+      setAnswering(null);
+      setAct('none');
+      setBusy(false);
+      setIdleKey((n) => n + 1);
+    }, REPLY_MS);
+  };
+
+  /** Two moves: the first move. Right when every answer of the slime's side has a finish. */
+  const firstMove = (after: HelpState, back: Spot) => {
+    const list = branches(pz, after);
+    const t0 = SLIDE_MS + THINK_MS;
+    if (list.length === 0) {
+      if (slimeHit(pz, after)) {
+        later(() => win(after), SLIDE_MS + 150);
+        return;
+      }
+      // Nobody on the slime's side may move at all, and it is not hit: no win here.
+      later(() => { setAct('dodge'); sfx.nudge(); setSaid('The slime is not hit, and nothing of its side can move.'); }, SLIDE_MS + 120);
+      later(() => undo(back), SLIDE_MS + 120 + DODGE_MS);
+      return;
+    }
+    if (!catchesAll(list)) {
+      // The answer that gets away, the most telling kind first: a helper takes, the slime eats, a helper moves, the slime steps.
+      const rank = (b: Branch) => (b.reply.kind === 'helper' ? (b.reply.takes >= 0 ? 0 : 2) : b.reply.eats >= 0 ? 1 : 3);
+      const away = list.filter((b) => b.wins.length === 0).sort((a, b) => rank(a) - rank(b))[0];
+      later(() => playReply(away, after), t0);
+      later(() => {
+        setAct('nyah');
+        sfx.raspberry();
+        setSaid('After that answer there is no checkmate. Try another first move.');
+      }, t0 + REPLY_MS);
+      later(() => undo(back), t0 + REPLY_MS + TONGUE_MS);
+      return;
+    }
+    const st: Stage = { base: after, list, cur: 0 };
+    if (list.length === 1) {
+      later(() => begin(st), t0);
+      return;
+    }
+    // Several answers: all of them show, faint, before the first comes true.
+    const hold = (list.length - 1) * COPY_STAGGER_MS + COPY_OOZE_MS + COPY_HOLD_MS + 350;
+    later(() => {
+      setGhosts(list.map((b, n) => ({ n, at: b.reply.to, helper: b.reply.kind === 'helper' ? b.reply.helper : -1, look: 'fresh' })));
+      list.forEach((_, n) => later(() => sfx.cover(n), n * COPY_STAGGER_MS + 120));
+      setSaid(`The slime's side has ${list.length} answers. Pop the slime after each one.`);
+    }, t0);
+    later(() => begin(st), t0 + hold);
+  };
+
   const win = (after: HelpState) => {
     const fr = liveFriends(pz, after);
     const list = beamsOf(asMate(pz, after), fr);
     setZap({ beams: list, friends: fr });
     setAct('zap');
-    onWin?.(!hinted.current);
     list.slice(0, 10).forEach((_, i) => later(() => sfx.zap(i), i * BEAM_STAGGER_MS + 60));
     const land = list.length * BEAM_STAGGER_MS + BEAM_DRAW_MS;
     later(() => setAct('hit'), land);
@@ -153,7 +280,24 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
       sfx.splat();
       setSaid('Checkmate! No helper can save it, and the slime pops.');
     }, land + 650);
+    if (stage && stage.cur + 1 < stage.list.length) {
+      // Popped after this answer; back to just after the first move for the next one.
+      const next: Stage = { ...stage, cur: stage.cur + 1 };
+      later(() => {
+        setZap(null);
+        setAct('none');
+        setPoof(null);
+        setS(stage.base);
+        setHome(pz0.slime);
+        setSlimeAt(pz0.slime);
+        sfx.rewind();
+      }, land + 1350);
+      later(() => begin(next), land + 1350 + NEXT_MS);
+      return;
+    }
+    onWin?.(!hinted.current);
     later(() => {
+      setGhosts([]);
       setWon(true);
       sfx.win();
     }, land + 1150);
@@ -174,6 +318,11 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
       setPoof({ helper: bit, at: to });
       later(() => sfx.shoo(), SLIDE_MS - 80);
     }
+    const back: Spot = { home, s: before };
+    if (two && !stage) {
+      firstMove(after, back);
+      return;
+    }
     const a = answerTo(pz, after, i);
     const t0 = SLIDE_MS + THINK_MS;
     const helperTo = (helper: number, sq: number): HelpState => ({ ...after, helpers: after.helpers.map((at, h) => (h === helper ? sq : at)) });
@@ -190,7 +339,7 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
           setSaid('A helper takes that friend.');
         }, t0);
         later(() => { setTaken(a.friend); sfx.shoo(); }, t0 + SLIDE_MS - 60);
-        later(() => undo(before), t0 + SLIDE_MS + UNDO_MS);
+        later(() => undo(back), t0 + SLIDE_MS + UNDO_MS);
         return;
       case 'block':
         later(() => {
@@ -200,7 +349,7 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
           setSaid('A helper steps in the way of the magic.');
         }, t0);
         later(() => sfx.boing(), t0 + SLIDE_MS);
-        later(() => undo(before), t0 + SLIDE_MS + UNDO_MS);
+        later(() => undo(back), t0 + SLIDE_MS + UNDO_MS);
         return;
       case 'eat':
         later(() => {
@@ -210,7 +359,7 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
           setSaid('The slime eats a friend nobody protects.');
         }, t0);
         later(() => setTaken(a.friend), t0 + SLIDE_MS - 60);
-        later(() => undo(before), t0 + SLIDE_MS + UNDO_MS);
+        later(() => undo(back), t0 + SLIDE_MS + UNDO_MS);
         return;
       case 'steps': {
         // A copy on every square it could step to, tongues out; then they slide back.
@@ -229,7 +378,7 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
         later(() => {
           setCopies([]);
           setHidden(false);
-          undo(before);
+          undo(back);
         }, t0 + hold + TONGUE_MS + SLIDE_MS);
         return;
       }
@@ -239,7 +388,7 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
           sfx.nudge();
           setSaid('The slime is not hit.');
         }, SLIDE_MS + 120);
-        later(() => undo(before), SLIDE_MS + 120 + DODGE_MS);
+        later(() => undo(back), SLIDE_MS + 120 + DODGE_MS);
     }
   };
 
@@ -277,8 +426,11 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
     wakeAudio();
     if (busy && !won) return;
     later.clear();
-    setS(pz.start);
-    setSlimeAt(pz.slime);
+    setS(pz0.start);
+    setHome(pz0.slime);
+    setSlimeAt(pz0.slime);
+    setStage(null);
+    setGhosts([]);
     setPicked(null);
     setAct('none');
     setZap(null);
@@ -300,15 +452,17 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
   const movers = busy || won ? [] : pz.kinds.flatMap((_, i) => (friendMoves(pz, s, i).length > 0 ? [i] : []));
   const cueOf = (i: number) => (movers.length < 2 || !movers.includes(i) || picked === i ? null : picked === null ? 'call' : 'faint');
   // The friends' magic on the slime's squares, faint, as in the chase. It stays up while a helper
-  // blocks, so the line can be seen stopping at the helper.
-  const standing = (!busy || answering?.how === 'block') && !won ? beamsOf(mate, friends) : [];
+  // blocks, so the line can be seen stopping at the helper, and while the answers show (two moves),
+  // so the hit they answer can be seen.
+  const standing = (!busy || answering?.how === 'block' || (ghosts.length > 0 && act === 'none')) && !won ? beamsOf(mate, friends) : [];
   const standingSparks = [...new Set(standing.map((b) => b.to))];
   const hit = standing.some((b) => b.to === pz.slime);
   let mood: SlimeMood = hit ? 'scared' : 'idle';
   if (act === 'eat' || act === 'dodge' || answering) mood = 'smug';
   if (act === 'zap') mood = 'scared';
   if (act === 'hit') mood = 'hit';
-  const slimeAnim = hidden ? 'split-away' : act === 'hit' ? 'flinch' : act === 'eat' || act === 'dodge' ? 'dance' : 'bob';
+  if (act === 'nyah') mood = 'nyah';
+  const slimeAnim = hidden ? 'split-away' : act === 'hit' ? 'flinch' : act === 'nyah' ? 'nyah' : act === 'eat' || act === 'dodge' ? 'dance' : 'bob';
   const hits = zap ? [...new Set(zap.beams.map((b) => b.to))] : [];
   const blockAt = answering?.how === 'block' ? s.helpers[answering.helper] : null;
 
@@ -364,6 +518,26 @@ export function HelpScreen({ grid, sky, eagerHint, top, onWin, onNext, onHome }:
                     } as CSSProperties}
                   >
                     <SlimeArt mood={c.look === 'nyah' ? 'nyah' : 'scared'} className="fill" />
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {/* Two moves: the answers still to come, faint. */}
+            {ghosts.map((g) => (
+              <div key={`gh${g.n}`} className={`friend chase-piece chase-copy answer-ghost ${g.look}`} style={cellStyle(g.at)}>
+                <div className="friend-body">
+                  <div
+                    className="ooze"
+                    style={{
+                      '--dx': `${(((g.helper < 0 ? pz0.slime : stage?.base.helpers[g.helper] ?? s.helpers[g.helper]) % pz.cols) - (g.at % pz.cols)) * 100}%`,
+                      '--dy': `${(Math.floor((g.helper < 0 ? pz0.slime : stage?.base.helpers[g.helper] ?? s.helpers[g.helper]) / pz.cols) - Math.floor(g.at / pz.cols)) * 100}%`,
+                      animationDelay: `${g.n * COPY_STAGGER_MS}ms`,
+                    } as CSSProperties}
+                  >
+                    {g.helper < 0
+                      ? <SlimeArt mood="scared" className="fill" />
+                      : <FriendArt kind={pz.helpers[g.helper]} colors={GRUMPY} className="fill" />}
                   </div>
                 </div>
               </div>

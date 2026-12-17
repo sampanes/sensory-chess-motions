@@ -1392,3 +1392,6 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
 .chase .friend.slime-helper { z-index: 3; }
 .chase .friend.slime-helper.on-top { z-index: 6; }
 .friend.helper-poof { animation: guard-home 0.6s ease-in both; }
+/* Two moves with helpers (lab): every answer the slime's side has, faint, until its turn comes. */
+.chase .friend.chase-copy.answer-ghost { z-index: 4; opacity: 0.6; }
+.chase .friend.chase-copy.answer-ghost.wait { opacity: 0.35; }

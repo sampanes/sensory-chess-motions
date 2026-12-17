@@ -366,8 +366,26 @@ per board and team covers every way of standing on it). John played these (2026-
    helper): four where a helper takes, four where one blocks, four with both. Tests prove that, and
    that every helper and every friend on the board matters. `node scripts/generate-help.ts` makes
    more (about 770 pass from three million random boards). All twelve were played in headless
-   Chrome. Not built: two-move puzzles with helpers (catch each one, where a reply may also be a
-   helper's move). Waiting on John's verdict.
+   Chrome. Waiting on John's verdict.
+
+6. **Helpers, two moves** (`#/lab/help2`, 12 puzzles in `src/content/helpers2.ts`, built
+   2026-12-17): rungs 4 and 5 together, which is a real mate in two. The kid moves, the slime's
+   side takes a real turn (the slime steps, or one helper moves, anything the rules allow), and the
+   second move must be checkmate. A first move is right only when every answer has a finish. With
+   one answer it simply happens (the helper must block; then pop). With two or three they all show
+   at once, faint (a slime copy on a square it could step to, a ghost helper where a helper could
+   go), then come true one at a time; she pops the slime after each and the board goes back to just
+   after her first move for the next. A first move that leaves an answer with no finish plays that
+   answer, the slime sticks its tongue out, and both moves come back. A wrong second move is
+   answered as in rung 5. The twelve, in order: four where a helper has the only answer to a hit
+   (in the last she gives a friend away to pull a helper off its post), five with two or three
+   answers (one starts by hopping a knight out of the queen's way), and three "quiet" ones where
+   the first move does not hit the slime but leaves it no square, so its pawn has to walk and the
+   second move pops it. Tests prove: nothing wins at once, exactly one right first move, a helper
+   among the answers, no single second move that finishes them all, every helper and friend
+   matters. `node scripts/generate-help2.ts` makes more (about 1,080 pass from 1.2 million boards;
+   three quarters are the quiet kind). All twelve were played in headless Chrome. A helper pawn
+   never reaches the bottom row in these (no promotion here). Waiting on John's verdict.
 
 Considered, not built: a sticker book (John 2026-11-24: worried that churn and saved progress being
 lost, or stickers a kid does not remember earning after a month away, would confuse more than help).

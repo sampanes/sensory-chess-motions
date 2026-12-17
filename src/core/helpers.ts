@@ -314,3 +314,68 @@ export function falseMates(pz: HelpPuzzle, s: HelpState): { friend: number; to: 
   }
   return out;
 }
+
+// ---- Two moves (#/lab/help2): the slime's side takes a real turn in between ----
+//
+// The kid moves, the slime's side answers with ANY move the rules allow (the
+// slime steps, or one helper moves), and the kid's second move must be
+// checkmate. So a first move is right only when there is a finishing move ready
+// for every answer: "catch each one", with helpers among the answers.
+
+/** One thing the slime's side may do on its turn. */
+export type Reply =
+  /** The slime steps to a square; `eats` is the friend it eats there, or -1. */
+  | { kind: 'step'; to: number; eats: number }
+  /** A helper moves; `takes` is the friend it takes there, or -1. */
+  | { kind: 'helper'; helper: number; to: number; takes: number };
+
+/** Every move the slime's side may make. None at all: checkmate if the slime is hit, else it is stuck. */
+export function sideReplies(pz: HelpPuzzle, s: HelpState): Reply[] {
+  const steps: Reply[] = slimeSteps(pz, s).map((to) => ({ kind: 'step', to, eats: s.friends.indexOf(to) }));
+  return [...steps, ...helperMoves(pz, s).map((m): Reply => ({ kind: 'helper', ...m }))];
+}
+
+/** The board after a reply. The slime's square lives in the puzzle, so a step makes a new one. */
+export function afterReply(pz: HelpPuzzle, s: HelpState, r: Reply): { pz: HelpPuzzle; s: HelpState } {
+  if (r.kind === 'helper') return { pz, s: applyHelper(s, r) };
+  return { pz: { ...pz, slime: r.to }, s: { ...s, friends: s.friends.map((at, i) => (i === r.eats ? GONE : at)) } };
+}
+
+/** One answer to the kid's first move, the board it leaves, and the moves that finish it. */
+export interface Branch {
+  reply: Reply;
+  pz: HelpPuzzle;
+  s: HelpState;
+  wins: [number, number][];
+}
+
+/** Every answer to the position `after` a first move. */
+export function branches(pz: HelpPuzzle, after: HelpState): Branch[] {
+  return sideReplies(pz, after).map((reply) => {
+    const next = afterReply(pz, after, reply);
+    return { reply, ...next, wins: winningMoves(next.pz, next.s) };
+  });
+}
+
+/** Is the first move right? The slime's side has an answer, and every answer has a finish. */
+export function catchesAll(list: readonly Branch[]): boolean {
+  return list.length > 0 && list.every((b) => b.wins.length > 0);
+}
+
+/** The first moves that win in two: [friend, square] pairs. Stops at a move's first answer with no finish. */
+export function twoMovePlans(pz: HelpPuzzle, s: HelpState): [number, number][] {
+  const out: [number, number][] = [];
+  pz.kinds.forEach((_, i) => {
+    for (const to of friendMoves(pz, s, i)) {
+      const after = moveFriend(pz, s, i, to);
+      const list = sideReplies(pz, after);
+      if (list.length === 0) continue;
+      const ok = list.every((reply) => {
+        const next = afterReply(pz, after, reply);
+        return winningMoves(next.pz, next.s).length > 0;
+      });
+      if (ok) out.push([i, to]);
+    }
+  });
+  return out;
+}
