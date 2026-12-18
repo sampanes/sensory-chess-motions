@@ -13,11 +13,11 @@ import blackRook from '../assets/staunton/Chess_rdt45.svg?inline';
 import type { Kind } from '../core/types.ts';
 
 // Keep the images inside the single-file game so its offline copy can reveal the full set.
-const pieces = {
+export const STAUNTON = {
   white: { king: whiteKing, queen: whiteQueen, rook: whiteRook, bishop: whiteBishop, knight: whiteKnight, pawn: whitePawn },
   black: { king: blackKing, queen: blackQueen, rook: blackRook, bishop: blackBishop, knight: blackKnight, pawn: blackPawn },
 } satisfies Record<'white' | 'black', Record<Kind, string>>;
 
-export function StauntonPiece({ side, kind }: { side: keyof typeof pieces; kind: Kind }) {
-  return <img className="fill staunton-piece" src={pieces[side][kind]} alt={`${side} ${kind}`} draggable={false} />;
+export function StauntonPiece({ side, kind }: { side: keyof typeof STAUNTON; kind: Kind }) {
+  return <img className="fill staunton-piece" src={STAUNTON[side][kind]} alt={`${side} ${kind}`} draggable={false} />;
 }

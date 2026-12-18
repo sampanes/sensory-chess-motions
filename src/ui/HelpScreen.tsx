@@ -18,6 +18,11 @@
 // slime after each, and the board goes back to just after the first move for
 // the next one. A first move that leaves an answer with no finish plays that
 // answer, the slime sticks its tongue out, and everything comes back.
+//
+// `real` (#/lab/help/N/real): the same puzzle as a chess book would print it,
+// on the wooden board. The friends are the white pieces, the helpers the black
+// ones, and the slime is the black king; all of them kept their eyes
+// (RealPiece.tsx). A checkmated king does not pop: it tips over.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import {
@@ -27,9 +32,10 @@ import {
 import { beams as beamsOf } from '../core/mate.ts';
 import type { Beam } from '../core/mate.ts';
 import type { Friend } from '../core/types.ts';
-import { HIGH_CONTRAST } from '../content/looks.ts';
+import { HIGH_CONTRAST, WOOD } from '../content/looks.ts';
 import { AgainIcon, FriendArt, GoIcon, GRUMPY, HandIcon, HomeIcon, PALETTE, RockArt } from './art.tsx';
 import { Confetti } from './Confetti.tsx';
+import { RealPiece } from './RealPiece.tsx';
 import { highContrast } from './senses.ts';
 import { BeamArt, beamPath } from './SlimeScreen.tsx';
 import { SlimeArt, Sparkle, type SlimeMood } from './slime.tsx';
@@ -90,10 +96,11 @@ interface Spot {
   s: HelpState;
 }
 
-export function HelpScreen({ grid, sky, two, eagerHint, top, onWin, onNext, onHome }: {
+export function HelpScreen({ grid, sky, two, real, eagerHint, top, onWin, onNext, onHome }: {
   grid: readonly string[];
   sky: string;
   two?: boolean;
+  real?: boolean;
   eagerHint?: boolean;
   top?: ReactNode;
   onWin?: (own: boolean) => void;
@@ -127,7 +134,8 @@ export function HelpScreen({ grid, sky, two, eagerHint, top, onWin, onNext, onHo
   const [hint, setHint] = useState<[number, number] | null>(null);
   const [idleKey, setIdleKey] = useState(0);
   const [tried, setTried] = useState(false);
-  const [said, setSaid] = useState('');
+  const [said, setSaidPlain] = useState('');
+  const setSaid = (text: string) => setSaidPlain(real ? text.replace(/[Tt]he slime's side/g, 'Black').replace(/slime/g, 'black king').replace(/helper/g, 'black piece').replace(/pops/g, 'tips over').replace(/[Pp]op /g, 'Checkmate ') : text);
   const layer = useRef<HTMLDivElement>(null);
   const pressed = useRef<number | null>(null);
   const hinted = useRef(false);
@@ -462,12 +470,19 @@ export function HelpScreen({ grid, sky, two, eagerHint, top, onWin, onNext, onHo
   if (act === 'zap') mood = 'scared';
   if (act === 'hit') mood = 'hit';
   if (act === 'nyah') mood = 'nyah';
-  const slimeAnim = hidden ? 'split-away' : act === 'hit' ? 'flinch' : act === 'nyah' ? 'nyah' : act === 'eat' || act === 'dodge' ? 'dance' : 'bob';
+  /** The real look: a checkmated king tips over and stays down. */
+  const fallen = !!real && (act === 'pop' || won);
+  const slimeAnim = fallen ? 'king-down' : hidden ? 'split-away' : act === 'hit' ? 'flinch' : act === 'nyah' ? 'nyah' : act === 'eat' || act === 'dodge' ? 'dance' : 'bob';
+  const light = contrast?.light ?? (real ? WOOD.light : LIGHT);
+  const dark = contrast?.dark ?? (real ? WOOD.dark : DARK);
+  const rim = contrast ?? (real ? WOOD : null);
+  const slimeArt = (m: SlimeMood) => (real ? <RealPiece side="black" kind="king" slime mood={m} className="fill" /> : <SlimeArt mood={m} className="fill" />);
+  const helperArt = (h: number) => (real ? <RealPiece side="black" kind={pz.helpers[h]} className="fill" /> : <FriendArt kind={pz.helpers[h]} colors={GRUMPY} className="fill" />);
   const hits = zap ? [...new Set(zap.beams.map((b) => b.to))] : [];
   const blockAt = answering?.how === 'block' ? s.helpers[answering.helper] : null;
 
   return (
-    <div className="screen play bedtime slime-lab chase" style={{ background: sky }}>
+    <div className={`screen play bedtime slime-lab chase ${real ? 'real-board' : ''}`} style={{ background: sky }}>
       <div className="topbar">
         <button className="round-btn" onClick={() => { sfx.tap(); onHome(); }} aria-label="Home">
           <HomeIcon className="icon" />
@@ -481,7 +496,7 @@ export function HelpScreen({ grid, sky, two, eagerHint, top, onWin, onNext, onHo
       <div className="board-wrap">
         <div
           className="board"
-          style={{ '--rows': pz.rows, '--cols': pz.cols, ...(contrast ? { '--rim': contrast.rim, '--rim-dark': contrast.rimDark } : {}) } as CSSProperties}
+          style={{ '--rows': pz.rows, '--cols': pz.cols, ...(rim ? { '--rim': rim.rim, '--rim-dark': rim.rimDark } : {}) } as CSSProperties}
         >
           <div ref={layer} className="board-layer" onPointerDown={down} onPointerUp={up} onContextMenu={(e) => e.preventDefault()}>
             <div className="squares">
@@ -489,7 +504,7 @@ export function HelpScreen({ grid, sky, two, eagerHint, top, onWin, onNext, onHo
                 const r = Math.floor(pos / pz.cols);
                 const c = pos % pz.cols;
                 return (
-                  <div key={pos} className="square" style={{ ...cellStyle(pos), background: (r + c) % 2 ? contrast?.dark ?? DARK : contrast?.light ?? LIGHT }}>
+                  <div key={pos} className="square" style={{ ...cellStyle(pos), background: (r + c) % 2 ? dark : light }}>
                     {pz.rocks[pos] && <RockArt className="fill" at={pos} />}
                   </div>
                 );
@@ -517,7 +532,7 @@ export function HelpScreen({ grid, sky, two, eagerHint, top, onWin, onNext, onHo
                       animationDelay: `${c.n * COPY_STAGGER_MS}ms`,
                     } as CSSProperties}
                   >
-                    <SlimeArt mood={c.look === 'nyah' ? 'nyah' : 'scared'} className="fill" />
+                    {slimeArt(c.look === 'nyah' ? 'nyah' : 'scared')}
                   </div>
                 </div>
               </div>
@@ -535,22 +550,25 @@ export function HelpScreen({ grid, sky, two, eagerHint, top, onWin, onNext, onHo
                       animationDelay: `${g.n * COPY_STAGGER_MS}ms`,
                     } as CSSProperties}
                   >
-                    {g.helper < 0
-                      ? <SlimeArt mood="scared" className="fill" />
-                      : <FriendArt kind={pz.helpers[g.helper]} colors={GRUMPY} className="fill" />}
+                    {g.helper < 0 ? slimeArt('scared') : helperArt(g.helper)}
                   </div>
                 </div>
               </div>
             ))}
 
-            {act !== 'pop' && !won && (
+            {(fallen || (act !== 'pop' && !won)) && (
               <div className={`friend chase-piece ${act === 'eat' ? 'on-top' : ''}`} style={cellStyle(slimeAt)}>
-                <div key={`s-${act}-${slimeAnim}`} className={`friend-body ${slimeAnim}`}>
-                  <SlimeArt mood={mood} className="fill" />
+                <div
+                  key={fallen ? 'fallen' : `s-${act}-${slimeAnim}`}
+                  className={`friend-body ${slimeAnim}`}
+                  // It falls toward the middle of the board, never off the edge.
+                  style={fallen ? ({ '--fall': pz.slime % pz.cols > (pz.cols - 1) / 2 ? -1 : 1 } as CSSProperties) : undefined}
+                >
+                  {slimeArt(fallen ? 'hit' : mood)}
                 </div>
               </div>
             )}
-            {act === 'pop' && (
+            {act === 'pop' && !real && (
               <div className="friend" style={cellStyle(pz.slime)}>
                 {Array.from({ length: 10 }, (_, i) => {
                   const a = (i / 10) * Math.PI * 2;
@@ -571,19 +589,21 @@ export function HelpScreen({ grid, sky, two, eagerHint, top, onWin, onNext, onHo
                     className={`friend-body ${won ? 'dance' : picked === i ? 'bob chase-picked' : cue === 'call' ? 'pickme' : ''}`}
                     style={{ animationDelay: delay }}
                   >
-                    <FriendArt kind={kind} mood={won ? 'wow' : 'happy'} className="fill" />
+                    {real
+                      ? <RealPiece side="white" kind={kind} mood={won ? 'wow' : 'happy'} className="fill" />
+                      : <FriendArt kind={kind} mood={won ? 'wow' : 'happy'} className="fill" />}
                   </div>
                 </div>
               );
             })}
 
-            {pz.helpers.map((kind, h) => {
+            {pz.helpers.map((_, h) => {
               if (s.helpers[h] === GONE) return null;
               const mine = answering?.helper === h;
               return (
                 <div key={`g${h}`} className={`friend chase-piece slime-helper ${mine ? 'on-top' : ''}`} style={cellStyle(s.helpers[h])}>
                   <div key={mine ? 'ans' : 'idle'} className={`friend-body ${mine ? 'poke' : ''}`}>
-                    <FriendArt kind={kind} colors={GRUMPY} className="fill" />
+                    {helperArt(h)}
                   </div>
                 </div>
               );
@@ -591,7 +611,7 @@ export function HelpScreen({ grid, sky, two, eagerHint, top, onWin, onNext, onHo
             {poof && (
               <div key={`poof${poof.helper}`} className="friend slime-helper helper-poof" style={{ ...cellStyle(poof.at), animationDelay: `${SLIDE_MS - 120}ms`, animationDuration: `${POOF_MS}ms` }}>
                 <div className="friend-body">
-                  <FriendArt kind={pz.helpers[poof.helper]} colors={GRUMPY} className="fill" />
+                  {helperArt(poof.helper)}
                 </div>
               </div>
             )}
@@ -612,7 +632,7 @@ export function HelpScreen({ grid, sky, two, eagerHint, top, onWin, onNext, onHo
               </div>
             )}
 
-            {(act === 'hit' || act === 'pop') && hits.map((pos) => (
+            {(act === 'hit' || act === 'pop') && hits.filter((pos) => !(fallen && pos === pz.slime)).map((pos) => (
               <div key={`h${pos}`} className={`hit-spark ${pos === pz.slime ? 'on-slime' : ''}`} style={cellStyle(pos)}>
                 <Sparkle className="fill" />
               </div>

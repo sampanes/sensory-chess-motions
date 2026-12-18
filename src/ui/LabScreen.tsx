@@ -22,6 +22,8 @@
 //                            and each copy is caught on its own board, one move each.
 //   helpers   (#/lab/help)   the slime has gray helpers of its own: one move to pop it, but a
 //                            helper may take the friend or step in the way (src/core/helpers.ts).
+//                            Both helpers labs have a "real" variant: the same puzzle as real chess
+//                            pieces with eyes on a wooden board, the slime as the black king.
 //   helpers 2 (#/lab/help2)  the same in two moves: the slime's side takes a real turn in between,
 //                            and every answer it has needs a finish (src/content/helpers2.ts).
 //   boss      (#/lab/boss)   a slime boss with a crown for each friend world: a bedtime
@@ -53,6 +55,8 @@ import { SlimeScreen, type SlimeVariant } from './SlimeScreen.tsx';
 export type LabVariant = 'plain' | 'spots' | 'steps';
 export type SetupVariant = 'ghosts' | 'copy';
 export type ChaseVariant = 'split' | 'plain';
+/** The helpers labs: the friends and the slime, or the same puzzle as real chess pieces on a wooden board. */
+export type HelpVariant = 'friends' | 'real';
 
 const VARIANTS: { id: LabVariant; label: string }[] = [
   { id: 'spots', label: 'spots' },
@@ -65,6 +69,12 @@ const SETUP_VARIANTS: { id: SetupVariant; label: string }[] = [
   { id: 'copy', label: 'copy' },
 ];
 
+const HELP_VARIANTS: { id: HelpVariant; label: string }[] = [
+  { id: 'friends', label: 'friends' },
+  { id: 'real', label: 'real' },
+];
+/** The sky behind the wooden board. */
+const REAL_SKY = '#efe4d3';
 const CHASE_VARIANTS: { id: ChaseVariant; label: string }[] = [
   { id: 'split', label: 'split' },
   { id: 'plain', label: 'plain' },
@@ -247,34 +257,36 @@ export function LabCountScreen({ li, go }: { li: number; go: (li: number) => voi
   );
 }
 
-export function LabHelpScreen({ li, go }: { li: number; go: (li: number) => void }) {
+export function LabHelpScreen({ li, variant, go }: { li: number; variant: HelpVariant; go: (li: number, v: HelpVariant) => void }) {
   const n = LAB_HELP_LEVELS.length;
   const level = LAB_HELP_LEVELS[li];
   return (
     <HelpScreen
-      key={level.id}
+      key={`${level.id}-${variant}`}
       grid={level.grid}
-      sky={HELP_SKY}
+      sky={variant === 'real' ? REAL_SKY : HELP_SKY}
+      real={variant === 'real'}
       eagerHint={li === 0}
-      top={<Strip proto="help" li={li} n={n} variant="" variants={[]} go={(l) => go(l)} />}
-      onNext={() => go((li + 1) % n)}
+      top={<Strip proto="help" li={li} n={n} variant={variant} variants={HELP_VARIANTS} go={go} />}
+      onNext={() => go((li + 1) % n, variant)}
       onHome={home}
     />
   );
 }
 
-export function LabHelp2Screen({ li, go }: { li: number; go: (li: number) => void }) {
+export function LabHelp2Screen({ li, variant, go }: { li: number; variant: HelpVariant; go: (li: number, v: HelpVariant) => void }) {
   const n = LAB_HELP2_LEVELS.length;
   const level = LAB_HELP2_LEVELS[li];
   return (
     <HelpScreen
-      key={level.id}
+      key={`${level.id}-${variant}`}
       grid={level.grid}
-      sky={HELP2_SKY}
+      sky={variant === 'real' ? REAL_SKY : HELP2_SKY}
       two
+      real={variant === 'real'}
       eagerHint={li === 0}
-      top={<Strip proto="help2" li={li} n={n} variant="" variants={[]} go={(l) => go(l)} />}
-      onNext={() => go((li + 1) % n)}
+      top={<Strip proto="help2" li={li} n={n} variant={variant} variants={HELP_VARIANTS} go={go} />}
+      onNext={() => go((li + 1) % n, variant)}
       onHome={home}
     />
   );

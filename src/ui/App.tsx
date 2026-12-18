@@ -17,8 +17,8 @@
 //   #/lab/slime     bedtime's slime, both variants (#/lab/slime/5/glow = puzzle 5, glow); beams is the real one
 //   #/lab/chase     chase the slime: it moves now (#/lab/chase/3 = puzzle 3, #/lab/chase/3/plain = without the split)
 //   #/lab/catch     catch each one: the slime splits and every copy is caught in turn (#/lab/catch/3 = puzzle 3)
-//   #/lab/help      the slime's helpers: they take the friend or step in the way (#/lab/help/3 = puzzle 3)
-//   #/lab/help2     the helpers in two moves: the slime's side answers in between (#/lab/help2/3 = puzzle 3)
+//   #/lab/help      the slime's helpers: they take the friend or step in the way (#/lab/help/3 = puzzle 3, #/lab/help/3/real = as real chess pieces)
+//   #/lab/help2     the helpers in two moves: the slime's side answers in between (#/lab/help2/3 = puzzle 3, also with /real)
 //   #/lab/boss      a slime boss for each friend world (#/lab/boss/5 = the knight's)
 //   #/lab/count     count the hops: treat puzzles with a hop budget, for a bigger kid (#/lab/count/3 = puzzle 3)
 
@@ -50,7 +50,7 @@ import { SlimeArt } from './slime.tsx';
 import { today, TODAY_SKY } from './today.ts';
 import { useProgress, WORLD_LEVEL_IDS } from './useProgress.ts';
 import { BossPicture, WorldScreen } from './WorldScreen.tsx';
-import type { ChaseVariant, LabVariant, SetupVariant } from './LabScreen.tsx';
+import type { ChaseVariant, HelpVariant, LabVariant, SetupVariant } from './LabScreen.tsx';
 import { SlimeScreen, type SlimeVariant } from './SlimeScreen.tsx';
 import { SNEAK_MODES, PAWN_MODE, type SneakMode } from './sneakModes.tsx';
 
@@ -73,8 +73,8 @@ type Route =
   | { screen: 'labSlime'; li: number; variant: SlimeVariant }
   | { screen: 'labChase'; li: number; variant: ChaseVariant }
   | { screen: 'labCatch'; li: number }
-  | { screen: 'labHelp'; li: number }
-  | { screen: 'labHelp2'; li: number }
+  | { screen: 'labHelp'; li: number; variant: HelpVariant }
+  | { screen: 'labHelp2'; li: number; variant: HelpVariant }
   | { screen: 'labBoss'; li: number }
   | { screen: 'labCount'; li: number };
 
@@ -114,13 +114,13 @@ function parseHash(hash: string): Route {
     if (chase[1] === 'chase') return { screen: 'labChase', li, variant: chase[3] === 'plain' ? 'plain' : 'split' };
     return chase[1] === 'catch' ? { screen: 'labCatch', li } : { screen: 'labBoss', li };
   }
-  const help = /^#\/lab\/help(?:\/(\d+))?$/.exec(hash);
+  const help = /^#\/lab\/help(?:\/(\d+))?(?:\/(friends|real))?$/.exec(hash);
   if (help) {
-    return { screen: 'labHelp', li: Math.min(Math.max(Number(help[1] ?? 1) - 1, 0), LAB_HELP_LEVELS.length - 1) };
+    return { screen: 'labHelp', li: Math.min(Math.max(Number(help[1] ?? 1) - 1, 0), LAB_HELP_LEVELS.length - 1), variant: help[2] === 'real' ? 'real' : 'friends' };
   }
-  const help2 = /^#\/lab\/help2(?:\/(\d+))?$/.exec(hash);
+  const help2 = /^#\/lab\/help2(?:\/(\d+))?(?:\/(friends|real))?$/.exec(hash);
   if (help2) {
-    return { screen: 'labHelp2', li: Math.min(Math.max(Number(help2[1] ?? 1) - 1, 0), LAB_HELP2_LEVELS.length - 1) };
+    return { screen: 'labHelp2', li: Math.min(Math.max(Number(help2[1] ?? 1) - 1, 0), LAB_HELP2_LEVELS.length - 1), variant: help2[2] === 'real' ? 'real' : 'friends' };
   }
   const count = /^#\/lab\/count(?:\/(\d+))?$/.exec(hash);
   if (count) {
@@ -281,11 +281,11 @@ export function App() {
   }
 
   if (route.screen === 'labHelp') {
-    return <LabHelpScreen li={route.li} go={(li) => go(`#/lab/help/${li + 1}`, true)} />;
+    return <LabHelpScreen li={route.li} variant={route.variant} go={(li, v) => go(`#/lab/help/${li + 1}/${v}`, true)} />;
   }
 
   if (route.screen === 'labHelp2') {
-    return <LabHelp2Screen li={route.li} go={(li) => go(`#/lab/help2/${li + 1}`, true)} />;
+    return <LabHelp2Screen li={route.li} variant={route.variant} go={(li, v) => go(`#/lab/help2/${li + 1}/${v}`, true)} />;
   }
 
   if (route.screen === 'labCatch') {

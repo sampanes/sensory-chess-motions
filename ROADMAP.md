@@ -387,6 +387,19 @@ per board and team covers every way of standing on it). John played these (2026-
    three quarters are the quiet kind). All twelve were played in headless Chrome. A helper pawn
    never reaches the bottom row in these (no promotion here). Waiting on John's verdict.
 
+7. **The real look** (`#/lab/help/N/real` and `#/lab/help2/N/real`, the "real" button in the lab
+   strip, built 2026-12-18): the same 24 puzzles as a chess book would print them. Wooden board;
+   the friends are the white pieces, the slime's helpers the black pieces, and the slime is the
+   black king. Rules, answers and take-backs are unchanged, so she finds out she has been solving
+   real mate-in-ones and mate-in-twos. Everyone kept their eyes (John: fine "as long as it looks
+   intentional"): the standard Staunton drawings, untouched, with round stick-on eyes on each
+   (`src/ui/RealPiece.tsx`; the knight gets one, in profile). The black king has purple rims and
+   all of the slime's moods (worried with a sweat drop, heavy-lidded smug, tongue out). A
+   checkmated king does not pop: it tips over toward the middle of the board and stays down. The
+   lines of magic, dots, bubble and ghost answers are the same as in the friends look. Both labs
+   were played through in this look in headless Chrome. Not built: the plain look with no eyes
+   and no lines of magic (the actual chess book). Waiting on John's verdict.
+
 Considered, not built: a sticker book (John 2026-11-24: worried that churn and saved progress being
 lost, or stickers a kid does not remember earning after a month away, would confuse more than help).
 
