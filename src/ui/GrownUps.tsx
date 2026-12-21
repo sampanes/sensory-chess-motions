@@ -79,7 +79,7 @@ export function GrownUps({ progress, update, onClose }: {
     >
       <div className="grownups" role="dialog" aria-label="For grown-ups">
         <div className="grownups-head">
-          <h1>Tiny Hops -- for grown-ups</h1>
+          <h1>Cute Chess -- for grown-ups</h1>
           <button className="text-btn" onClick={onClose}>Close</button>
         </div>
 
@@ -212,12 +212,12 @@ export function GrownUps({ progress, update, onClose }: {
           </li>
           <li>
             <b>Keep them in the game</b> on iPhone and iPad: turn on Settings, Accessibility, Guided Access. Open
-            Tiny Hops and triple-click the side (or home) button to lock the screen to it. Triple-click again to
+            Cute Chess and triple-click the side (or home) button to lock the screen to it. Triple-click again to
             unlock.
           </li>
           <li>
             <b>Keep them in the game</b> on Android: turn on Settings, Security, App pinning (sometimes called
-            Screen pinning). Open recent apps, tap the Tiny Hops icon, then Pin.
+            Screen pinning). Open recent apps, tap the Cute Chess icon, then Pin.
           </li>
           <li>
             <b>On a touchscreen computer:</b> tap Full screen below to hide the browser's tabs and address bar (press

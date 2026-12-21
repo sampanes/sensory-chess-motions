@@ -94,7 +94,7 @@ test('optional install art may fail after the app shell is cached', async () => 
   assert.equal(loaded.wasSkipped(), true);
 });
 
-test('activation deletes only Tiny Hops and known legacy caches', async () => {
+test('activation deletes only Cute Chess and known legacy caches', async () => {
   const loaded = worker({
     cache: blankCache(),
     keys: ['tiny-hops-v1', 'tiny-hops-v3', 'tbk-v1', 'another-pages-app'],

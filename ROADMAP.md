@@ -1,4 +1,4 @@
-# Tiny Hops Roadmap
+# Cute Chess Roadmap
 
 ## North star
 
@@ -47,7 +47,7 @@ the app. The game installs and plays offline.
   touch-only bug.
 - An offline service worker (network first) and PNG / maskable / apple-touch icons are in place.
 - The service worker requires the game shell before activating, keeps cache failures away from online
-  play, and only cleans up caches owned by Tiny Hops.
+  play, and only cleans up caches owned by Cute Chess.
 - The grown-up panel has tips for Guided Access and App pinning.
 - Treats were already told apart by shape, and hop spots are dots or rings, so no color-only cues.
 

@@ -1,4 +1,4 @@
-// Offline support for Tiny Hops.
+// Offline support for Cute Chess.
 //
 // Network first: whenever there is a connection the newest version is used
 // (and saved), so an update can never get stuck behind an old cache. The saved

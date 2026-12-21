@@ -81,7 +81,7 @@ export function Card() {
         <button className="text-btn primary" onClick={() => window.print()}>Print this card</button>
       </div>
 
-      <h1>The Tiny Hops friends are chess pieces</h1>
+      <h1>The Cute Chess friends are chess pieces</h1>
       <p className="card-lead">
         Keep this beside a real chess set. Every friend moves exactly like its piece, so a child who has played
         already knows the moves: point at a piece and ask which friend it is.

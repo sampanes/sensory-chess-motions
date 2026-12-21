@@ -1,4 +1,4 @@
-# Tiny Hops
+# Cute Chess
 
 A puzzle game for 2-4 year olds who can't read yet. Friendly characters hop around a
 little board munching treats. Each character is a real chess piece and moves exactly
