@@ -5,17 +5,19 @@
 // flag stands at the end of every path already finished, and the end of the
 // path being played now throbs.
 //
-// PLACEHOLDER ART (John, 2026-12-21): the roads here are plain strokes, to be
-// replaced by a drawn crossroads (docs/ART_PROMPTS.md, sheet 9). What stays code
-// is ENDS (where each path ends, per picture) and the markers drawn on them.
+// The crossroads is John's picture (art/sheets/09-crossroads.png, baked into
+// crossroadsArt.ts; docs/ART_PROMPTS.md, sheet 9). It is scenery: the round
+// clearings where the paths end are empty, and the markers are drawn on them
+// here, at ENDS.
 
-/** Where each path ends, in the picture's 0..100 box, for a fork of two and of three. */
+import { CROSSROADS_PATHS } from './crossroadsArt.ts';
+
+/** The middle of each clearing, in the picture's 0..100 box, for the fork of two and of three. */
 const ENDS: Record<2 | 3, [number, number][]> = {
-  2: [[25, 24], [75, 24]],
-  3: [[17, 26], [50, 20], [83, 26]],
+  2: [[28.5, 31.5], [71.7, 31.5]],
+  3: [[25.8, 34.3], [50, 26], [73.2, 34.7]],
 };
-const ROAD = '#e7c48d';
-const ROAD_DARK = '#92400e';
+const ROAD_DARK = '#8c3c02';
 
 export function ForkSign({ count, cur, done }: {
   /** How many paths: 2 or 3 (one answer needs no crossroads). */
@@ -27,16 +29,16 @@ export function ForkSign({ count, cur, done }: {
 }) {
   const ends = ENDS[count === 2 ? 2 : 3];
   const label = cur < 0 ? `${count} paths` : `Path ${Math.min(cur + 1, count)} of ${count}, ${done} finished`;
-  const roads = ends.map(([x, y]) => `M50 96 L50 70 Q50 50 ${x} ${y}`);
   return (
-    <svg className="fork-sign" viewBox="0 0 100 100" role="img" aria-label={label}>
-      {roads.map((d, i) => <path key={`o${i}`} d={d} stroke={ROAD_DARK} strokeWidth={17} strokeLinecap="round" fill="none" />)}
-      {roads.map((d, i) => <path key={`r${i}`} d={d} stroke={ROAD} strokeWidth={12} strokeLinecap="round" fill="none" />)}
+    <svg className="fork-sign" viewBox="5 5 90 90" role="img" aria-label={label}>
+      {CROSSROADS_PATHS[count === 2 ? 'two' : 'three'].map(([fill, d], i) => <path key={i} d={d} fill={fill} />)}
       {ends.map(([x, y], i) => {
         const state = i < done ? 'done' : i === cur ? 'now' : 'wait';
+        // A clearing still to come stays empty, as drawn.
+        if (state === 'wait') return null;
         return (
-          <g key={i} className={`fork-end ${state}`} style={{ transformOrigin: `${x}px ${y}px` }}>
-            <circle cx={x} cy={y} r={11} fill={state === 'wait' ? '#fff7ed' : state === 'now' ? '#fde047' : '#bbf7d0'} stroke={state === 'done' ? '#15803d' : ROAD_DARK} strokeWidth={2.5} />
+          <g key={`${i}${state}`} className={`fork-end ${state}`} style={{ transformOrigin: `${x}px ${y}px` }}>
+            {state === 'now' && <circle cx={x} cy={y} r={7.5} fill="#fde047" stroke={ROAD_DARK} strokeWidth={2} />}
             {state === 'done' && (
               // A little flag planted at the end of a finished path.
               <g>
@@ -44,7 +46,7 @@ export function ForkSign({ count, cur, done }: {
                 <path d={`M${x - 3} ${y - 9} L${x + 7} ${y - 5} L${x - 3} ${y - 1} Z`} fill="#ef4444" stroke="#b91c1c" strokeWidth={1.4} strokeLinejoin="round" />
               </g>
             )}
-            {state === 'now' && <circle cx={x} cy={y} r={4.5} fill={ROAD_DARK} />}
+            {state === 'now' && <circle cx={x} cy={y} r={3} fill={ROAD_DARK} />}
           </g>
         );
       })}

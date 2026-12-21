@@ -275,8 +275,8 @@ forks into a path per answer. There are never more than three answers, so two pi
 The markers stay code and are drawn on top at the path ends (`ENDS` in `src/ui/ForkSign.tsx`): the
 end of the path being played throbs, and a little flag is planted on each finished one. So the
 pictures are scenery only, with EMPTY round clearings where the paths end, and the clearings in
-the same places every time. Until the sheet arrives `ForkSign` draws plain strokes. Save as
-`art/sheets/09-crossroads.png`; after it is in, set `ENDS` to where the clearings really landed.
+the same places every time. Save as `art/sheets/09-crossroads.png`, bake it
+(`python scripts/bake-art.py crossroads`), and set `ENDS` to where the clearings really landed.
 
 ```
 Same style as the attached picture. Two items for a toddler's puzzle game, each a tiny cute
@@ -320,6 +320,11 @@ crashes when given any setting, so the script runs it on its defaults (fine on a
 ## Results
 
 (Which tool made each sheet, which roll was kept, and anything that had to be re-rolled.)
+
+- **9, the crossroads (2026-12-21):** ChatGPT, John's roll, `art/sheets/09-crossroads.png`
+  (transparent PNG). Thirteen flat colors, sampled into the recipe; about 13 and 15 KB of path, so
+  its budget is 16 KB a piece (they are little scenes). The clearings came back empty and evenly
+  placed; `ENDS` in `src/ui/ForkSign.tsx` holds their middles.
 
 - **7, the app icon (2026-11-24):** John's picture (the golden king between the pink queen and the
   blue knight), kept as `art/sheets/07-app-icon.png`. Its black corners are cleared for the plain icons;

@@ -1,6 +1,6 @@
 """Bake an art sheet into small SVG paths for the game.
 
-usage: python scripts/bake-art.py [friends|treats|rocks|slime|all]        write the TS file(s)
+usage: python scripts/bake-art.py [friends|treats|rocks|slime|crossroads|all]   write the TS file(s)
        python scripts/bake-art.py [which] --check    fail if a file is stale or over budget
        python scripts/bake-art.py [which] --preview DIR   also write each snapped piece as a PNG
 A sheet that is not in art/sheets/ yet is skipped with a note (its prompt is in
@@ -123,11 +123,38 @@ RECIPES = {
             '',
         ],
     },
+    'crossroads': {
+        'sheet': '09-crossroads.png',
+        'out': 'src/ui/crossroadsArt.ts',
+        'layout': 'center',
+        'roles': False,
+        # Two little scenes (a wavy meadow edge, flowers, a bush, a mushroom), not single stickers.
+        'budget': 16000,
+        # The tracer lays the grass down as one rectangle over the whole canvas and cuts the patch out
+        # of it with background-colored shapes, which are dropped here. So the grass takes the outer
+        # edge of this color's shape (the patch's outline) instead.
+        'ground': 'grassdark',
+        'palette': {
+            # left to right on the sheet: the fork of two, the fork of three. Colors sampled from the sheet.
+            'two': {'grass': '#b9e495', 'grassdark': '#5f9a38', 'road': '#efc07f', 'roaddark': '#8c3c02', 'petal': '#ffa4a9', 'petaldark': '#c3335a', 'yolk': '#fddb40', 'bush': '#70b736', 'bushdark': '#2a6718', 'cap': '#f15447', 'capdark': '#a12716', 'white': '#f9f6f3', 'stem': '#fce9bd'},
+            'three': {'grass': '#b9e495', 'grassdark': '#5f9a38', 'road': '#efc07f', 'roaddark': '#8c3c02', 'petal': '#ffa4a9', 'petaldark': '#c3335a', 'yolk': '#fddb40', 'bush': '#70b736', 'bushdark': '#2a6718', 'cap': '#f15447', 'capdark': '#a12716', 'white': '#f9f6f3', 'stem': '#fce9bd'},
+        },
+        'open': 'export const CROSSROADS_PATHS: Record<string, readonly (readonly [string, string])[]> = {',
+        'head': [
+            '// The crossroads of the two-move helper puzzles: one road forking into two paths, and into',
+            '// three, each on its patch of meadow. Scenery only: ForkSign draws the markers on the round',
+            '// clearings where the paths end. Each is a stack of [color, path] pairs, bottom first, in the',
+            '// 0..100 box it is drawn in.',
+            '',
+        ],
+    },
 }
 MIRROR: set = set()  # the friends sheet's knight already faces left, like the game's
 
 # Keys the tracer sees: one far-apart color per palette entry, in palette order.
-KEYS = [(255, 0, 0), (0, 0, 255), (0, 255, 0), (255, 0, 255), (0, 255, 255), (255, 255, 0), (128, 0, 0), (0, 0, 128)]
+# (The first eight are the original set; the rest were added for the crossroads, which has thirteen colors.)
+KEYS = [(255, 0, 0), (0, 0, 255), (0, 255, 0), (255, 0, 255), (0, 255, 255), (255, 255, 0), (128, 0, 0), (0, 0, 128),
+        (0, 128, 0), (128, 0, 128), (0, 128, 128), (128, 128, 0), (255, 128, 0), (0, 0, 0)]
 BACK = (255, 255, 255)
 
 # The shared canvas. stand: the tallest piece fills TALL of it and everyone stands at BASE.
@@ -270,6 +297,11 @@ def bake(name, preview=None):
         if preview:
             Image.fromarray(canvas).save(Path(preview) / f'{name}-{key}-snapped.png')
         body = [(n, to_units(d, tx, ty, scale)) for n, d, tx, ty in trace(canvas, names)]
+        ground = rec.get('ground')
+        if ground and body and body[0][1].startswith('M0 0') and len(body[0][1]) < 120:
+            edge = next(d for n, d in body if n == ground)
+            outer = re.findall(r'M[^M]*', edge)[0]
+            body[0] = (body[0][0], outer if outer.endswith('z') else outer + 'z')
         sizes[key] = sum(len(d) for _, d in body)
         lines.append(f'  {key}: [')
         for n, d in body:
