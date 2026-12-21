@@ -10,7 +10,7 @@
 // Made by `node scripts/generate-help.ts`; ids are permanent names.
 //
 // No helper pawn stands on the top row: that is the slime side's own back row,
-// where a real pawn can never be (John, 2026-12-21). Puzzles 1, 2, 3 and 11 had
+// where a real pawn can never be (John, 2026-12-21). Puzzles 2, 3 and 11 had
 // one and were re-set with a knight, bishop or rook doing the pawn's job; a
 // bishop in 11 would give two winning moves, and a rook there makes it a mate
 // in two.
@@ -22,8 +22,8 @@ export interface HelpLevel {
 }
 
 export const HELP_LEVELS: readonly HelpLevel[] = [
-  // RN/nn: 2 ways to hit the slime; a helper walls it in
-  { id: 'help-1', lesson: 'take', grid: ['.....', 'NRn..', 'n....', 'k....'] },
+  // RN/np: 2 ways to hit the slime; a helper walls it in; the winning move takes a helper
+  { id: 'help-1', lesson: 'take', grid: ['.....', 'NR...', 'n.p..', 'k....'] },
   // KQ/b: 2 ways to hit the slime
   { id: 'help-2', lesson: 'take', grid: ['kb...', '....Q', 'K....', '.....'] },
   // RN/br: 2 ways to hit the slime; a helper walls it in

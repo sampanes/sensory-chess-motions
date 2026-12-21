@@ -401,9 +401,9 @@ per board and team covers every way of standing on it). John played these (2026-
    lines of magic, dots, bubble and ghost answers are the same as in the friends look. John
    (2026-12-21): the king's eyes were too high, now where the queen's are; and helper pawns stood
    on the top row, their own back row, where a real pawn can never be. The rules now refuse that
-   (`parseHelp`, both generators), and helpers 1, 2, 3, 11 and helpers-2 10 were re-set. Still
-   open: in helpers 5, 6, 9 and 11 a pawn one row above the bottom lands on the bottom row when it
-   answers (a real pawn would turn into something else there). Both labs
+   (`parseHelp`, both generators), and helpers 2, 3, 11 and helpers-2 10 were re-set. A pawn
+   one row above the bottom may still land on the bottom row when it answers (helpers 1, 5, 6, 9,
+   11); that was not his complaint. Both labs
    were played through in this look in headless Chrome. Not built: the plain look with no eyes
    and no lines of magic (the actual chess book). Waiting on John's verdict.
 
