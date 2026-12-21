@@ -11,9 +11,13 @@ import { STAUNTON } from './StauntonPiece.tsx';
 
 export type RealMood = 'happy' | 'wow' | SlimeMood;
 
-/** Where the eyes go on each drawing (its own 45 x 45 box): on the widest plain part, one for the knight in profile. */
+/**
+ * Where the eyes go on each drawing (its own 45 x 45 box), one for the knight in profile. The king's
+ * and the queen's sit at the same spot, where the crown meets the body (John, 2026-12-21: the king's
+ * were too high, up on the lobes of its crown).
+ */
 const EYES: Record<Kind, { x: number[]; y: number; r: number }> = {
-  king: { x: [15, 30], y: 21.8, r: 3.6 },
+  king: { x: [18.3, 26.7], y: 28.6, r: 3.7 },
   queen: { x: [18.3, 26.7], y: 28.6, r: 3.7 },
   rook: { x: [18.6, 26.4], y: 23.2, r: 3.2 },
   bishop: { x: [18.9, 26.1], y: 20.2, r: 2.9 },
@@ -65,8 +69,8 @@ export function RealPiece({ side, kind, mood = 'happy', slime, className }: {
       {e.x.map((x, i) => <Eye key={x} x={x} y={e.y} r={e.r} mood={mood} rim={rim} left={i === 0} />)}
       {slime && mood === 'nyah' && (
         <g>
-          <path d={`M${mid - 2.6} ${e.y + 5.2} Q${mid - 2.6} ${e.y + 11} ${mid} ${e.y + 11} Q${mid + 2.6} ${e.y + 11} ${mid + 2.6} ${e.y + 5.2} Z`} fill="#f472b6" stroke="#be185d" strokeWidth={0.8} />
-          <path d={`M${mid} ${e.y + 6.4} L${mid} ${e.y + 9.4}`} stroke="#be185d" strokeWidth={0.6} />
+          <path d={`M${mid - 2.6} ${e.y + 4.4} Q${mid - 2.6} ${e.y + 9.8} ${mid} ${e.y + 9.8} Q${mid + 2.6} ${e.y + 9.8} ${mid + 2.6} ${e.y + 4.4} Z`} fill="#f472b6" stroke="#be185d" strokeWidth={0.8} />
+          <path d={`M${mid} ${e.y + 5.5} L${mid} ${e.y + 8.3}`} stroke="#be185d" strokeWidth={0.6} />
         </g>
       )}
       {slime && mood === 'scared' && (
