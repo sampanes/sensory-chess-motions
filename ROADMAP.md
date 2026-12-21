@@ -403,7 +403,9 @@ per board and team covers every way of standing on it). John played these (2026-
    on the top row, their own back row, where a real pawn can never be. The rules now refuse that
    (`parseHelp`, both generators), and helpers 2, 3, 11 and helpers-2 10 were re-set. A pawn
    one row above the bottom may still land on the bottom row when it answers (helpers 1, 5, 6, 9,
-   11); that was not his complaint. Both labs
+   11); that was not his complaint. He liked the helper puzzles he played. A lab link he opened
+   landed on the home screen, so links now forgive a trailing slash, a missing slash or capitals,
+   and `?go=lab/help` works where an app drops the # part. Both labs
    were played through in this look in headless Chrome. Not built: the plain look with no eyes
    and no lines of magic (the actual chess book). Waiting on John's verdict.
 

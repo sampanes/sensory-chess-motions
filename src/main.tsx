@@ -14,6 +14,9 @@ watchScreen();
 applySenses();
 
 const params = new URLSearchParams(window.location.search);
+// A link whose #part got lost on the way (some apps drop it) can say where to go instead: ?go=lab/help.
+const goTo = params.get('go');
+if (goTo) window.history.replaceState(null, '', `${window.location.pathname}#/${goTo.replace(/^[#/]+/, '')}`);
 const shared = params.get('p');
 const maker = params.has('maker');
 const card = params.has('card');

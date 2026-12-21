@@ -78,7 +78,17 @@ type Route =
   | { screen: 'labBoss'; li: number }
   | { screen: 'labCount'; li: number };
 
-function parseHash(hash: string): Route {
+/**
+ * A link as it arrives: pasted or tapped links pick up a trailing slash or full stop, lose the
+ * slash after the #, or change case. None of that should drop a grown-up on the home screen.
+ */
+function tidyHash(raw: string): string {
+  const path = raw.trim().toLowerCase().replace(/^#\/*/, '').replace(/[\/.,;:)\s]+$/, '');
+  return path ? `#/${path}` : '';
+}
+
+function parseHash(raw: string): Route {
+  const hash = tidyHash(raw);
   if (hash === '#/today') return { screen: 'today' };
   if (hash === '#/friends') return { screen: 'friends' };
   const sneak = /^#\/(tiptoe|pawn)(?:\/(\d+))?$/.exec(hash);
