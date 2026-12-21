@@ -405,7 +405,12 @@ per board and team covers every way of standing on it). John played these (2026-
    one row above the bottom may still land on the bottom row when it answers (helpers 1, 5, 6, 9,
    11); that was not his complaint. He liked the helper puzzles he played. A lab link he opened
    landed on the home screen, so links now forgive a trailing slash, a missing slash or capitals,
-   and `?go=lab/help` works where an app drops the # part. Both labs
+   and `?go=lab/help` works where an app drops the # part. John's idea (2026-12-21): as the
+   footprints say "four hops", a crossroads at the bottom says "path 1 of 2". Built in helpers 2
+   (`src/ui/ForkSign.tsx`): one road forks into a path per answer (two or three, never more), the
+   end of the path being played throbs, and a flag is planted on each finished one. The roads are
+   placeholder strokes until John's drawn crossroads arrives (`docs/ART_PROMPTS.md`, sheet 9).
+   Both labs
    were played through in this look in headless Chrome. Not built: the plain look with no eyes
    and no lines of magic (the actual chess book). Waiting on John's verdict.
 

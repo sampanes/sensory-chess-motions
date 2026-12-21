@@ -35,6 +35,7 @@ import type { Friend } from '../core/types.ts';
 import { HIGH_CONTRAST, WOOD } from '../content/looks.ts';
 import { AgainIcon, FriendArt, GoIcon, GRUMPY, HandIcon, HomeIcon, PALETTE, RockArt } from './art.tsx';
 import { Confetti } from './Confetti.tsx';
+import { ForkSign } from './ForkSign.tsx';
 import { RealPiece } from './RealPiece.tsx';
 import { highContrast } from './senses.ts';
 import { BeamArt, beamPath } from './SlimeScreen.tsx';
@@ -480,6 +481,9 @@ export function HelpScreen({ grid, sky, two, real, eagerHint, top, onWin, onNext
   const helperArt = (h: number) => (real ? <RealPiece side="black" kind={pz.helpers[h]} className="fill" /> : <FriendArt kind={pz.helpers[h]} colors={GRUMPY} className="fill" />);
   const hits = zap ? [...new Set(zap.beams.map((b) => b.to))] : [];
   const blockAt = answering?.how === 'block' ? s.helpers[answering.helper] : null;
+  // Two moves with several answers: the crossroads at the bottom says which path this is.
+  const paths = stage ? stage.list.length : ghosts.length;
+  const pathsDone = !stage ? 0 : won ? paths : stage.cur + (act === 'pop' ? 1 : 0);
 
   return (
     <div className={`screen play bedtime slime-lab chase ${real ? 'real-board' : ''}`} style={{ background: sky }}>
@@ -661,6 +665,7 @@ export function HelpScreen({ grid, sky, two, real, eagerHint, top, onWin, onNext
       </div>
 
       <div className="bottombar">
+        {!showGo && paths > 1 && <ForkSign count={paths} cur={stage ? stage.cur : -1} done={pathsDone} />}
         {showGo && (
           <button
             className="go-btn"

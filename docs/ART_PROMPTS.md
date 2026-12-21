@@ -267,6 +267,40 @@ it; nothing touches anything else. Transparent background (or plain white). Wide
 
 ---
 
+## 9. The crossroads (helpers in two moves, `#/lab/help2`)
+
+When the slime's side has two or three answers, the kid plays each one out in turn. A small picture
+at the bottom of the screen says which one this is, the way the footprints count hops: one road
+forks into a path per answer. There are never more than three answers, so two pictures cover it.
+The markers stay code and are drawn on top at the path ends (`ENDS` in `src/ui/ForkSign.tsx`): the
+end of the path being played throbs, and a little flag is planted on each finished one. So the
+pictures are scenery only, with EMPTY round clearings where the paths end, and the clearings in
+the same places every time. Until the sheet arrives `ForkSign` draws plain strokes. Save as
+`art/sheets/09-crossroads.png`; after it is in, set `ENDS` to where the clearings really landed.
+
+```
+Same style as the attached picture. Two items for a toddler's puzzle game, each a tiny cute
+crossroads seen from above, on a small rounded patch of meadow grass (#bfe6a4, outline #6aa84f).
+1: a sandy dirt road (#e7c48d, outline #92400e) that starts at the bottom middle of the patch, goes
+straight up a short way, then forks into TWO paths curving apart, one to the upper left and one to
+the upper right. Each path ends in a round sandy clearing, the same size, both at the same height
+near the top, one a quarter of the way in from the left edge and one a quarter in from the right.
+2: the same patch and road, but forking into THREE paths: upper left, straight up, upper right,
+each ending in a round sandy clearing of that same size, evenly spaced along the top. The clearings
+are EMPTY: nothing stands on them, no signs, no arrows, no characters, no flags. A few chunky
+details on the grass only, well away from the roads and clearings: two or three small flowers
+(#f9a8d4), one round bush, one little mushroom. Both items the same size and drawn the same way, so
+they read as a pair. Grid: 2 columns, 1 row.
+Style: flat vector sticker art for a toddler's game. Thick, even, dark outline around every shape
+(the outline is a darker shade of that shape's own color, never black). Flat solid fills only: no
+gradients, no shading, no texture, no glow, no drop shadow, no highlights except where named. Round,
+chunky, soft corners, nothing thin or spiky. Very few colors. No text, no letters, no numbers, no
+logos anywhere. Each item sits alone in its own cell of an even grid with wide empty space around
+it; nothing touches anything else. Transparent background (or plain white). Wide image.
+```
+
+---
+
 ## After a sheet comes back
 
 One script bakes every sheet: `python scripts/bake-art.py [friends|treats|rocks|all]` (`--check`

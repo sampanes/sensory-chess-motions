@@ -1407,3 +1407,11 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
   90% { transform: rotate(calc(var(--fall, 1) * 86deg)); }
   100% { transform: rotate(calc(var(--fall, 1) * 90deg)); }
 }
+/* The crossroads (helpers in two moves): a path per answer; the one being played throbs, a finished one has a flag. */
+.fork-sign { width: 112px; height: 112px; overflow: visible; }
+[data-screen='big'] .fork-sign { width: 160px; height: 160px; }
+.fork-end { transform-box: view-box; }
+.fork-end.now { animation: fork-now 0.9s ease-in-out infinite; }
+.fork-end.done { animation: fork-done 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) both; }
+@keyframes fork-now { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.28); } }
+@keyframes fork-done { from { transform: scale(0.4); } to { transform: scale(1); } }
