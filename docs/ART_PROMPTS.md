@@ -301,6 +301,45 @@ it; nothing touches anything else. Transparent background (or plain white). Wide
 
 ---
 
+## 10. The road (helpers in two moves, and three when they come)
+
+The crossroads says which answer; this says which move. One winding road runs through a round
+clearing per move, bottom to top, and sits beside the crossroads at the bottom of the screen
+(`RoadSign` in `src/ui/ForkSign.tsx`): the clearing of the move to make throbs, and a flag stands on
+each move already made. It starts over for each answer. A true picture of a puzzle in three moves
+would be a tree with up to nine ends, so the two questions stay two pictures, and puzzles in three
+moves should be kept to three lines in all. The road of three is baked and waiting for them. Attach
+the crossroads sheet so the pair matches. Save as `art/sheets/10-road.png`, bake it
+(`python scripts/bake-art.py road`), and set `STEPS` to where the clearings really landed.
+
+```
+Same style as the attached picture, made to sit beside it as a matching set. Two items for a
+toddler's puzzle game, each a tiny cute winding road seen from above, on a small rounded patch of
+meadow grass (#b9e495, wavy outline #5f9a38), the same patch shape and size as the two attached ones.
+1: a sandy dirt road (#efc07f, outline #8c3c02), the same width as the attached roads, that starts
+at the bottom middle of the patch and winds upward in one gentle curve with NO fork. It passes
+through TWO round sandy clearings, like beads on a string: the first a little below the middle and
+left of center, the second near the top and right of center, where the road ends.
+2: the same patch and road, but winding in a lazy S through THREE round sandy clearings: the first
+low and left of center, the second in the middle and right of center, the third near the top and
+left of center, where the road ends.
+Every clearing is the same size in both items, as close as possible to the clearings in the
+attached picture. The clearings are EMPTY: nothing stands on them, no signs, no arrows, no
+characters, no flags, no footprints. A few chunky details on the leftover grass only, well away
+from the road and clearings, drawn exactly like the attached ones: one or two small pink flowers
+(#ffa4a9, yellow center), one round green bush, one little red mushroom with white dots. Both items
+the same size and drawn the same way, so they read as a pair with the attached forks. Grid: 2
+columns, 1 row.
+Style: flat vector sticker art for a toddler's game. Thick, even, dark outline around every shape
+(the outline is a darker shade of that shape's own color, never black). Flat solid fills only: no
+gradients, no shading, no texture, no glow, no drop shadow, no highlights except where named. Round,
+chunky, soft corners, nothing thin or spiky. Very few colors. No text, no letters, no numbers, no
+logos anywhere. Each item sits alone in its own cell of an even grid with wide empty space around
+it; nothing touches anything else. Transparent background (or plain white). Wide image.
+```
+
+---
+
 ## After a sheet comes back
 
 One script bakes every sheet: `python scripts/bake-art.py [friends|treats|rocks|all]` (`--check`
@@ -320,6 +359,11 @@ crashes when given any setting, so the script runs it on its defaults (fine on a
 ## Results
 
 (Which tool made each sheet, which roll was kept, and anything that had to be re-rolled.)
+
+- **10, the road (2026-12-21):** ChatGPT, John's roll, first try, with sheet 9 attached:
+  `art/sheets/10-road.png` (transparent PNG). It matched the crossroads closely enough to share its
+  thirteen colors; about 12 and 14 KB of path. `STEPS` in `src/ui/ForkSign.tsx` holds the middles
+  of the clearings, in walking order.
 
 - **9, the crossroads (2026-12-21):** ChatGPT, John's roll, `art/sheets/09-crossroads.png`
   (transparent PNG). Thirteen flat colors, sampled into the recipe; about 13 and 15 KB of path, so

@@ -1,6 +1,6 @@
 """Bake an art sheet into small SVG paths for the game.
 
-usage: python scripts/bake-art.py [friends|treats|rocks|slime|crossroads|all]   write the TS file(s)
+usage: python scripts/bake-art.py [friends|treats|rocks|slime|crossroads|road|all]   write the TS file(s)
        python scripts/bake-art.py [which] --check    fail if a file is stale or over budget
        python scripts/bake-art.py [which] --preview DIR   also write each snapped piece as a PNG
 A sheet that is not in art/sheets/ yet is skipped with a note (its prompt is in
@@ -145,6 +145,27 @@ RECIPES = {
             '// three, each on its patch of meadow. Scenery only: ForkSign draws the markers on the round',
             '// clearings where the paths end. Each is a stack of [color, path] pairs, bottom first, in the',
             '// 0..100 box it is drawn in.',
+            '',
+        ],
+    },
+    'road': {
+        'sheet': '10-road.png',
+        'out': 'src/ui/roadArt.ts',
+        'layout': 'center',
+        'roles': False,
+        'budget': 16000,
+        'ground': 'grassdark',  # as for the crossroads
+        'palette': {
+            # left to right on the sheet: the road of two clearings, the road of three. The crossroads' colors.
+            'two': {'grass': '#b9e495', 'grassdark': '#5f9a38', 'road': '#efc07f', 'roaddark': '#8c3c02', 'petal': '#ffa4a9', 'petaldark': '#c3335a', 'yolk': '#fddb40', 'bush': '#70b736', 'bushdark': '#2a6718', 'cap': '#f15447', 'capdark': '#a12716', 'white': '#f9f6f3', 'stem': '#fce9bd'},
+            'three': {'grass': '#b9e495', 'grassdark': '#5f9a38', 'road': '#efc07f', 'roaddark': '#8c3c02', 'petal': '#ffa4a9', 'petaldark': '#c3335a', 'yolk': '#fddb40', 'bush': '#70b736', 'bushdark': '#2a6718', 'cap': '#f15447', 'capdark': '#a12716', 'white': '#f9f6f3', 'stem': '#fce9bd'},
+        },
+        'open': 'export const ROAD_PATHS: Record<string, readonly (readonly [string, string])[]> = {',
+        'head': [
+            '// The road of the helper puzzles: one winding road through two round clearings, and through',
+            '// three, each on its patch of meadow, a pair with the crossroads. Scenery only: RoadSign draws',
+            '// the markers on the clearings, one per move. Each is a stack of [color, path] pairs, bottom',
+            '// first, in the 0..100 box it is drawn in.',
             '',
         ],
     },

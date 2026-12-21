@@ -35,7 +35,7 @@ import type { Friend } from '../core/types.ts';
 import { HIGH_CONTRAST, WOOD } from '../content/looks.ts';
 import { AgainIcon, FriendArt, GoIcon, GRUMPY, HandIcon, HomeIcon, PALETTE, RockArt } from './art.tsx';
 import { Confetti } from './Confetti.tsx';
-import { ForkSign } from './ForkSign.tsx';
+import { ForkSign, RoadSign } from './ForkSign.tsx';
 import { RealPiece } from './RealPiece.tsx';
 import { highContrast } from './senses.ts';
 import { BeamArt, beamPath } from './SlimeScreen.tsx';
@@ -295,6 +295,8 @@ export function HelpScreen({ grid, sky, two, real, eagerHint, top, onWin, onNext
       later(() => {
         setZap(null);
         setAct('none');
+        // The signs move on in the same beat, so the flag just planted never blinks away.
+        setStage(next);
         setPoof(null);
         setS(stage.base);
         setHome(pz0.slime);
@@ -484,6 +486,8 @@ export function HelpScreen({ grid, sky, two, real, eagerHint, top, onWin, onNext
   // Two moves with several answers: the crossroads at the bottom says which path this is.
   const paths = stage ? stage.list.length : ghosts.length;
   const pathsDone = !stage ? 0 : won ? paths : stage.cur + (act === 'pop' ? 1 : 0);
+  // Two moves: the road beside it says which move this is. It starts over for each answer.
+  const movesDone = won || act === 'pop' ? 2 : stage || ghosts.length > 0 ? 1 : 0;
 
   return (
     <div className={`screen play bedtime slime-lab chase ${real ? 'real-board' : ''}`} style={{ background: sky }}>
@@ -665,7 +669,12 @@ export function HelpScreen({ grid, sky, two, real, eagerHint, top, onWin, onNext
       </div>
 
       <div className="bottombar">
-        {!showGo && paths > 1 && <ForkSign count={paths} cur={stage ? stage.cur : -1} done={pathsDone} />}
+        {!showGo && two && (
+          <div className="signs">
+            <RoadSign count={2} done={movesDone} />
+            {paths > 1 && <ForkSign count={paths} cur={stage ? stage.cur : -1} done={pathsDone} />}
+          </div>
+        )}
         {showGo && (
           <button
             className="go-btn"

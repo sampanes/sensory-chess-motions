@@ -411,6 +411,10 @@ per board and team covers every way of standing on it). John played these (2026-
    end of the path being played throbs, and a flag is planted on each finished one. The crossroads
    is John's picture (`art/sheets/09-crossroads.png`, sheet 9 of `docs/ART_PROMPTS.md`, baked by
    `scripts/bake-art.py crossroads`); the markers are code, drawn on its empty clearings.
+   Beside it (John, 2026-12-21, thinking ahead to puzzles in three moves): a road that does not
+   fork says which move this is, a clearing per move (`RoadSign`, sheet 10, `bake-art.py road`).
+   Every two-move puzzle shows the road of two; the road of three is baked and waits for puzzles
+   in three moves, which should be kept to three lines in all so the crossroads still covers them.
    Both labs
    were played through in this look in headless Chrome. Not built: the plain look with no eyes
    and no lines of magic (the actual chess book). Waiting on John's verdict.

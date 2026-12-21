@@ -1408,6 +1408,8 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
   100% { transform: rotate(calc(var(--fall, 1) * 90deg)); }
 }
 /* The crossroads (helpers in two moves): a path per answer; the one being played throbs, a finished one has a flag. */
+.signs { display: flex; align-items: center; gap: 8px; }
+[data-layout='side'] .play .signs { flex-direction: column; }
 .fork-sign { width: 122px; height: 122px; overflow: visible; }
 [data-screen='big'] .fork-sign { width: 172px; height: 172px; }
 .fork-end { transform-box: view-box; }
