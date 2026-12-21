@@ -19,7 +19,8 @@
 // Grid text: '.' grass, '#' rock, 'k' the slime, capitals (K Q R B N) for the
 // friends, small letters (q r b n p) for the slime's helpers. A helper pawn
 // walks DOWN the board and takes diagonally down, like the gray pawn in the
-// pawn walk. Friend pawns do not play here.
+// pawn walk, so the top row is its side's back row and it never stands there.
+// Friend pawns do not play here.
 
 import { coverage, escapes, type MatePuzzle } from './mate.ts';
 import { KIND_BY_CHAR, LIMITS } from './puzzle.ts';
@@ -87,6 +88,7 @@ export function parseHelp(grid: readonly string[]): HelpParse {
         friends.push(pos);
       } else {
         if (kind === 'pawn' && r === rows - 1) return { ok: false, error: 'A helper pawn on the bottom row has nowhere to go.' };
+        if (kind === 'pawn' && r === 0) return { ok: false, error: 'A helper pawn cannot stand on its own back row (the top).' };
         helpers.push(kind);
         helperAt.push(pos);
       }

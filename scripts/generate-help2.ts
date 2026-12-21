@@ -48,7 +48,8 @@ for (let n = 0; n < tryCount; n++) {
   const cells: string[] = new Array(rows * cols).fill('.');
   let ok = true;
   for (const ch of `k${team}${help}`) {
-    const free = cells.flatMap((c, pos) => (c === '.' && !(ch === 'p' && pos >= (rows - 1) * cols) ? [pos] : []));
+    // A pawn never stands on the top row (its own back row) or the bottom row (it would be something else by then).
+    const free = cells.flatMap((c, pos) => (c === '.' && !(ch === 'p' && (pos >= (rows - 1) * cols || pos < cols)) ? [pos] : []));
     if (free.length === 0) { ok = false; break; }
     cells[pick(free)] = ch;
   }

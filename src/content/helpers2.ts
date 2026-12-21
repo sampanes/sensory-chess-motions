@@ -39,7 +39,7 @@ export const HELP2_LEVELS: readonly Help2Level[] = [
   // KQ/bn: 3 answers; a helper blocks+blocks
   { id: 'help2-9', answers: 3, grid: ['Q.nb.', '...K.', '.....', '....k'] },
   // RN/p: one forced answer; a helper moves; a quiet first move
-  { id: 'help2-10', answers: 1, grid: ['p...', '....', '.R..', '....', 'kN..'] },
+  { id: 'help2-10', answers: 1, grid: ['..N..k', '......', '..p...', '......', '....R.'] },
   // QB/p: one forced answer; a helper moves; a quiet first move
   { id: 'help2-11', answers: 1, grid: ['......', '......', '.B..p.', '..Q...', '....k.'] },
   // RR/p: one forced answer; a helper moves; a quiet first move

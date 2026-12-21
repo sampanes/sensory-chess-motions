@@ -8,6 +8,12 @@
 // way, or the board offers both mistakes. tests/helpers.test.ts proves all of
 // it, and that every helper on the board matters.
 // Made by `node scripts/generate-help.ts`; ids are permanent names.
+//
+// No helper pawn stands on the top row: that is the slime side's own back row,
+// where a real pawn can never be (John, 2026-12-21). Puzzles 1, 2, 3 and 11 had
+// one and were re-set with a knight, bishop or rook doing the pawn's job; a
+// bishop in 11 would give two winning moves, and a rook there makes it a mate
+// in two.
 
 export interface HelpLevel {
   id: string;
@@ -16,12 +22,12 @@ export interface HelpLevel {
 }
 
 export const HELP_LEVELS: readonly HelpLevel[] = [
-  // RN/np: 2 ways to hit the slime; a helper walls it in; the winning move takes a helper
-  { id: 'help-1', lesson: 'take', grid: ['.....', 'NR...', 'n.p..', 'k....'] },
-  // KQ/p: 2 ways to hit the slime
-  { id: 'help-2', lesson: 'take', grid: ['kp...', '....Q', 'K....', '.....'] },
-  // RN/pp: 2 ways to hit the slime; a helper walls it in
-  { id: 'help-3', lesson: 'take', grid: ['..Npkp', 'R.....', '......', '......', '......'] },
+  // RN/nn: 2 ways to hit the slime; a helper walls it in
+  { id: 'help-1', lesson: 'take', grid: ['.....', 'NRn..', 'n....', 'k....'] },
+  // KQ/b: 2 ways to hit the slime
+  { id: 'help-2', lesson: 'take', grid: ['kb...', '....Q', 'K....', '.....'] },
+  // RN/br: 2 ways to hit the slime; a helper walls it in
+  { id: 'help-3', lesson: 'take', grid: ['..Nbkr', 'R.....', '......', '......', '......'] },
   // RN/bn: 2 ways to hit the slime; a helper walls it in
   { id: 'help-4', lesson: 'take', grid: ['.....', '..N..', '.....', '...R.', 'bkn..'] },
   // RN/p: 2 ways to hit the slime; a helper walls it in
@@ -36,8 +42,8 @@ export const HELP_LEVELS: readonly HelpLevel[] = [
   { id: 'help-9', lesson: 'both', grid: ['.....', '..QK.', '...p.', '....k'] },
   // QB/rb: 3 ways to hit the slime; a helper walls it in
   { id: 'help-10', lesson: 'both', grid: ['kb...', '.....', '.B..Q', 'r....', '.....'] },
-  // QR/pp: 4 ways to hit the slime; a helper walls it in
-  { id: 'help-11', lesson: 'both', grid: ['Q.pR.', '.....', '....p', '....k'] },
+  // QR/np: 4 ways to hit the slime; a helper walls it in
+  { id: 'help-11', lesson: 'both', grid: ['Q.nR.', '.....', '....p', '....k'] },
   // KQ/b: 4 ways to hit the slime; the winning move takes a helper
   { id: 'help-12', lesson: 'both', grid: ['.....', '...K.', '.Q.b.', '....k'] },
 ];

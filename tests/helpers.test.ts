@@ -17,6 +17,7 @@ test('a start with the slime already hit, kings side by side, or your king in re
   assert.equal(parseHelp(['k....', '.....', '..r.K', '.Q...']).ok, false);
   assert.equal(parseHelp(['k....', '.....', '.....', '.P.Q.']).ok, false, 'friend pawns do not play');
   assert.equal(parseHelp(['k....', '.....', '.....', '.pQ..']).ok, false, 'a helper pawn on the bottom row');
+  assert.equal(parseHelp(['k..p.', '.....', '.....', '..Q..']).ok, false, 'a helper pawn on its own back row');
   assert.equal(parseHelp(['k.r..', '.....', '.....', '.Q...']).ok, true);
 });
 
@@ -68,7 +69,7 @@ test('a helper pawn walks down and bites diagonally down', () => {
 test('the slime still eats a lonely friend and steps to a free square', () => {
   const pz = mustParseHelp(['k....', '.....', '..p..', '....Q']);
   assert.deepEqual(answerTo(pz, after(pz, 0, 0, 4), 0).kind, 'steps');
-  const lonely = mustParseHelp(['k...p', '.....', '.Q...', '.....']);
+  const lonely = mustParseHelp(['k....', '....p', '.Q...', '.....']);
   assert.deepEqual(answerTo(lonely, after(lonely, 0, 1, 1), 0), { kind: 'eat', friend: 0 });
 });
 
@@ -143,14 +144,15 @@ test('two moves: the slime steps or a helper blocks, and each answer has its own
 });
 
 test('two moves: a slime with no square that is not hit must move a helper', () => {
-  const pz = mustParseHelp(['p...', '....', '.R..', '....', 'kN..']);
-  const quiet = after(pz, 1, 2, 2);
+  const pz = mustParseHelp(['..N..k', '......', '..p...', '......', '....R.']);
+  const quiet = after(pz, 0, 2, 3);
   assert.ok(!slimeHit(pz, quiet) && slimeSteps(pz, quiet).length === 0);
-  assert.deepEqual(sideReplies(pz, quiet), [{ kind: 'helper', helper: 0, to: at(pz, 1, 0), takes: -1 }]);
-  assert.deepEqual(twoMovePlans(pz, pz.start), [[1, at(pz, 2, 2)]]);
+  assert.deepEqual(sideReplies(pz, quiet), [{ kind: 'helper', helper: 0, to: at(pz, 3, 2), takes: -1 }]);
+  assert.deepEqual(twoMovePlans(pz, pz.start), [[0, at(pz, 2, 3)]]);
+  assert.deepEqual(branches(pz, quiet)[0].wins, [[1, at(pz, 0, 4)]]);
   // Without the pawn the same move leaves nothing to move, and that is not a win.
   const bare = without(pz.start, 'helpers', 0);
-  assert.deepEqual(sideReplies(pz, moveFriend(pz, bare, 1, at(pz, 2, 2))), []);
+  assert.deepEqual(sideReplies(pz, moveFriend(pz, bare, 0, at(pz, 2, 3))), []);
   assert.deepEqual(twoMovePlans(pz, bare), []);
 });
 
