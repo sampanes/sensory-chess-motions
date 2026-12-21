@@ -167,7 +167,9 @@ order has to be planned. Out of footprints with treats left: the usual puzzled w
 floats home (no fail screen, no score). The hint hand waits for three run-outs. The puzzles climb
 from 4 hops to 10, with one or two friends; `node scripts/generate-count.ts` makes more (about 280
 pass from 100,000 random boards), and `tests/hopcount.test.ts` proves each one needs a plan.
-Waiting on John's verdict, and his kid's.
+John played it on the big screen (2026-12-21): "could be good" if running out were more obvious,
+maybe already fine on a phone. So the last two footprints now turn red and throb, and the very
+last one throbs faster with a glow. Waiting on his kid's turn with it, on a phone.
 
 ## M4 -- Chess ideas, secretly
 

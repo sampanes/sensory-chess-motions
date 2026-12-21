@@ -287,7 +287,10 @@ export function PlayScreen({ puzzle, treat, sky, board, replay, look: firstLook,
       <div className="bottombar">
         {par !== null && !showGo && (
           <div className="hop-pips" role="img" aria-label={`${par - used} of ${par} hops left`}>
-            {Array.from({ length: par }, (_, i) => <span key={i} className={i < used ? 'hop-pip used' : 'hop-pip'} />)}
+            {/* The last two footprints turn red and throb, the very last one faster: running out should be loud. */}
+            {Array.from({ length: par }, (_, i) => (
+              <span key={i} className={i < used ? 'hop-pip used' : `hop-pip ${par - used <= 2 ? 'low' : ''} ${par - used === 1 ? 'last' : ''}`} />
+            ))}
           </div>
         )}
         {showGo && (

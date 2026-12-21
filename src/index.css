@@ -1378,6 +1378,9 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
 .hop-pip:nth-child(odd) { rotate: -12deg; }
 .hop-pip:nth-child(even) { rotate: 12deg; }
 .hop-pip.used { background: transparent; box-shadow: inset 0 0 0 3px rgba(146, 64, 14, 0.35); scale: 0.8; }
+.hop-pip.low { background: #dc2626; animation: pip-low 0.9s ease-in-out infinite; }
+.hop-pip.last { animation-duration: 0.45s; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.9), 0 0 14px 4px rgba(220, 38, 38, 0.55); }
+@keyframes pip-low { 0%, 100% { scale: 1; } 50% { scale: 1.3; } }
 [data-screen='big'] .hop-pip { width: 38px; }
 [data-screen='big'] .hop-pips { gap: 14px 20px; }
 [data-layout='side'] .play .hop-pips { max-width: 100%; gap: 10px 12px; }
