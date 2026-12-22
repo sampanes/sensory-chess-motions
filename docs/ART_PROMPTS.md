@@ -372,21 +372,14 @@ it; nothing touches anything else. Transparent background (or plain white). Wide
 
 ---
 
-## 12. The road strips (the lab's home roads, `#/lab/home`)
+## 12. The road islands (first try at the road strips; replaced by sheet 13)
 
 John (2026-12-22) does not want a road that looks put together from circles and lines by code: the
-map itself should be drawn, in pieces the game can stack. So a road is a pile of drawn strips of
-meadow, each with three or four clearings on a winding stretch of road that comes in across its
-bottom edge near the left end and leaves across its top edge near the right end. Every other strip
-is flipped left to right, so the road snakes up the screen. Fours and threes add up to any chapter
-length from six up (the shortest chapter has seven puzzles). The grass is left bare on purpose: the
-same strip comes around many times, and the stickers of sheet 11, set on the free grass in
-different spots each time, keep two copies from looking alike. Attach the road sheet. Save as
-`art/sheets/12-strips.png` and bake it (`python scripts/bake-art.py strips`, which needs scipy).
-Nothing is placed by hand: the bake finds each strip's clearings, the two ends of its road and
-its free grass (`STRIP_TAGS` in `src/ui/stripArt.ts`), and fails if a strip has the wrong number
-of clearings or its road does not run in at the bottom left and out at the top right. `Patch` in
-`src/ui/Trail.tsx` stacks the strips from those.
+map itself should be drawn, in pieces the game can stack. The first try was closed islands of
+meadow, each with three or four clearings, stacked with a short code-drawn stretch of road laid
+over each join. The joins showed (each island's outline ran across the road, and no two road ends
+met squarely), so this sheet is no longer in the repo; sheet 13 is the same idea made to tile. Kept
+for the record:
 
 ```
 Same style as the attached picture, made to be stacked into one long winding road. Three items, one
@@ -405,6 +398,63 @@ Every clearing is the same size on all three islands, about one sixth as wide as
 clearings are EMPTY: nothing stands on them, no signs, no arrows, no characters, no flags, no
 footprints. The grass is completely BARE: no flowers, no bushes, no mushrooms, no stones, nothing
 but the road and its clearings. Grid: 1 column, 3 rows.
+Style: flat vector sticker art for a toddler's game. Thick, even, dark outline around every shape
+(the outline is a darker shade of that shape's own color, never black). Flat solid fills only: no
+gradients, no shading, no texture, no glow, no drop shadow, no highlights except where named. Round,
+chunky, soft corners, nothing thin or spiky. Very few colors. No text, no letters, no numbers, no
+logos anywhere. Each item sits alone in its own cell of an even grid with wide empty space around
+it; nothing touches anything else. Transparent background (or plain white). Tall image.
+```
+
+---
+
+## 13. The road strips (the lab's home roads, `#/lab/home`)
+
+Slices of ONE long meadow, cut straight across, so they tile: three strips (four clearings in a
+wave, four in an arch, three) and a rounded cap for the two ends of a chapter. A chat generator
+cannot be trusted to make edges that match (nobody has shown it can), so the prompt only asks for
+a seam that is simple (grass, the two side outlines and a road going straight up, cut flat), and
+the bake makes it exact (`ribbon()` in `scripts/bake-art.py`): every cut is stretched a little from
+side to side until the meadow's edges, its outline, the road and its sand sit at the same places as
+on every other cut, the bottom cut with the road at the left and the top cut its mirror image. So
+any slice joins any other, turned left to right or upside down as needed (`lay()` in
+`src/ui/Trail.tsx`), and the road snakes up the screen. Fours and threes add up to any chapter
+length from six up (the shortest chapter has seven puzzles). The grass is bare on purpose: the same
+strip comes around many times, and the stickers of sheet 11, set on its free grass in different
+spots each time, keep two copies from looking alike. Attach sheet 12's picture (or this one) so the
+style carries over. Save as `art/sheets/13-strips.png` and bake it (`python scripts/bake-art.py
+strips`, which needs scipy). Nothing is placed by hand: the bake also finds each strip's clearings
+and free grass (`STRIP_TAGS` in `src/ui/stripArt.ts`) and fails if a strip has the wrong number of
+clearings or a cut is not side, grass, road, grass, side. More strips for variety: roll this
+prompt again and add them to the recipe.
+
+```
+Same style, colors and line weights as the attached picture. Redraw it as slices of ONE long meadow
+that I will stack on top of each other in a game, so the slices must be cut straight across. Four
+items, one above another.
+Items 1, 2 and 3 are wide, low strips of meadow grass (#b9e495), about three times as wide as they
+are tall, all exactly the same width and height. The LEFT and RIGHT sides of each strip keep the
+wavy bumpy outline (#5f9a38) of the attached islands. The TOP and BOTTOM of each strip are
+perfectly straight, flat, horizontal cuts with NO outline, as if the strip had been cut out of a
+longer meadow with scissors: the grass, the side outlines and the road simply stop at the cut. On
+each strip, one sandy dirt road (#efc07f, outline #8c3c02, the same width as the attached roads)
+crosses the BOTTOM cut near the left end going straight up, wanders to the right in a lazy wave
+through round sandy clearings, like beads on a string, and crosses the TOP cut near the right end
+going straight up. The road is cut off flat at both cuts, with no outline across its end, so it
+would join the road of another strip. The road is the same distance from the left end at every
+bottom cut, and the same distance from the right end at every top cut.
+1: FOUR clearings spread evenly from left to right, in a gentle wave: low, high, low, high.
+2: FOUR clearings spread evenly from left to right, in a soft arch: the two middle ones a little
+higher than the two end ones.
+3: THREE clearings spread evenly from left to right: low, high, low.
+Item 4 is the end piece for the bottom of the meadow: the same width as the strips but only half as
+tall. Its TOP is the same straight flat cut with no outline. Its bottom is a rounded bumpy end with
+the green outline running all the way around it. The road crosses its top cut near the left end,
+comes straight down a short way, and stops in the grass in a small rounded end. No clearing on it.
+Every clearing is the same size on all strips, about one sixth as wide as a strip, and EMPTY:
+nothing stands on them, no signs, no arrows, no characters, no flags, no footprints. The grass is
+completely BARE: no flowers, no bushes, no mushrooms, no stones, nothing but the road and its
+clearings. Grid: 1 column, 4 rows.
 Style: flat vector sticker art for a toddler's game. Thick, even, dark outline around every shape
 (the outline is a darker shade of that shape's own color, never black). Flat solid fills only: no
 gradients, no shading, no texture, no glow, no drop shadow, no highlights except where named. Round,
@@ -473,8 +523,11 @@ crashes when given any setting, so the script runs it on its defaults (fine on a
   first roll, in prompt order. Colors in the recipe are sampled from the sheet. The flag is in the
   game since this date (the lab's home roads, and the crossroads and road signs of helpers 2); the
   nine bits of scenery wait for the road strips (sheet 12).
-- **12, the road strips (2026-12-22):** `art/sheets/12-strips.png` (transparent PNG), ChatGPT, first
-  roll: wave, arch, three, top to bottom. The island's outline runs across the road at both ends,
-  so the game lays a short stretch of road over each join. Traced at twice the usual size (they are
-  drawn across the whole screen), about 10 KB of path each. On the lab's home roads since this date,
+- **12, the road islands (2026-12-22):** ChatGPT, first roll. In the game for an hour: John saw the
+  joins and called them ugly. Replaced the same day by sheet 13; the picture is not kept.
+- **13, the road strips (2026-12-22):** `art/sheets/13-strips.png` (transparent PNG), ChatGPT, first
+  roll: wave, arch, three, cap, top to bottom. The cuts came back flat and the road straight at
+  each, as asked; the bake had only a pixel or two to straighten. Traced at twice the usual size
+  and written to two decimals (they are drawn across the whole screen, and a tenth of a unit is a
+  visible step at a join), about 9 KB of path a strip. On the lab's home roads since this date,
   with the scenery of sheet 11 on their free grass.

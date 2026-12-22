@@ -441,9 +441,11 @@ lab's own modes are saved as finished from here (the real look under the level i
 Each clearing is a raised button, and a chapter's round picture plays that chapter's next puzzle
 (John, 2026-12-22: flat dots read as scenery, and he took the upper ones for locked). The road is
 John's art, stacked by the game (he did not want a map put together from circles and lines): a
-chapter is a pile of drawn strips of meadow, three or four clearings to a strip, every other one
-turned left to right so the road snakes, with his stickers set on the free grass, different on
-every strip (`docs/ART_PROMPTS.md`, sheets 11 and 12). The real home screen is untouched. Waiting on John's
+chapter is one meadow made of drawn slices, strips with three or four clearings and a rounded cap
+at each end, turned over as needed so the road snakes, with his stickers set on the free grass,
+different on every slice. The slices tile: the bake straightens every cut to the same
+cross-section, so no join shows (`docs/ART_PROMPTS.md`, sheets 11 and 13; a first try with closed
+islands, sheet 12, showed its joins). The real home screen is untouched. Waiting on John's
 verdict; open questions are locks, one shared set of progress for several kids, and what happens
 to the puzzle pictures the old pickers showed.
 

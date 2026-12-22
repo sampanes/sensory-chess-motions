@@ -201,47 +201,49 @@ RECIPES = {
         ],
     },
     'strips': {
-        'sheet': '12-strips.png',
+        'sheet': '13-strips.png',
         'out': 'src/ui/stripArt.ts',
         'layout': 'center',
         'roles': False,
-        'budget': 13000,
+        'budget': 12000,
         'side': 600,  # drawn across the whole screen, so traced finer than the small pieces
+        'digits': 2,  # and written finer: a tenth of a unit is a visible step where two slices meet
         'clean': True,  # the sheet has specks between the strips
-        'ground': 'grassdark',
-        'base': 'grassdark',  # the whole island, under everything: in its outline's green
-        'stops': {'wave': 4, 'arch': 4, 'three': 3},
+        # Slices of one long meadow: see ribbon(). The first three are cut flat at top and bottom,
+        # the cap at its top only.
+        'ribbon': {'wave': 'strip', 'arch': 'strip', 'three': 'strip', 'cap': 'cap'},
+        'stops': {'wave': 4, 'arch': 4, 'three': 3, 'cap': 0},
+        'layers': True,  # see layers()
         'palette': {
             # top to bottom on the sheet; the colors of the crossroads and the road
             'wave': {'grass': '#b9e495', 'grassdark': '#5f9a38', 'road': '#efc07f', 'roaddark': '#8c3c02'},
             'arch': {'grass': '#b9e495', 'grassdark': '#5f9a38', 'road': '#efc07f', 'roaddark': '#8c3c02'},
             'three': {'grass': '#b9e495', 'grassdark': '#5f9a38', 'road': '#efc07f', 'roaddark': '#8c3c02'},
+            'cap': {'grass': '#b9e495', 'grassdark': '#5f9a38', 'road': '#efc07f', 'roaddark': '#8c3c02'},
         },
         'open': 'export const STRIP_PATHS: Record<StripKind, readonly (readonly [string, string])[]> = {',
         'head': [
-            '// The strips a road of the lab\'s home is stacked from: a low island of meadow with a winding',
-            "// stretch of road through four clearings (wave, arch) or three. The road comes in across the",
-            "// bottom edge at the left and leaves across the top edge at the right. John's art",
-            '// (docs/ART_PROMPTS.md, sheet 12). Each is a stack of [color, path] pairs, bottom first, in a',
-            '// shared 0..100 box. STRIP_TAGS is what the bake found on each one, in the same box.',
+            "// The slices a road of the lab's home is stacked from. Three are strips of one long meadow,",
+            '// cut straight across at top and bottom, with a winding stretch of road through four',
+            '// clearings (wave, arch) or three: the road crosses the bottom cut at the left and the top',
+            '// cut at the right. The cap is the rounded end of the meadow, where the road starts.',
+            "// John's art (docs/ART_PROMPTS.md, sheet 13). The bake straightened them so that every cut",
+            '// is the same across (or its mirror image): the sides, the road and its sand sit at the same',
+            '// places, so any slice joins any other, turned over as needed. Each is a stack of',
+            '// [color, path] pairs, bottom first, in a shared 0..100 box; the art runs a little past its',
+            '// cuts, so the game clips it there. STRIP_TAGS is what the bake found, in the same box.',
             '',
-            "export type StripKind = 'wave' | 'arch' | 'three';",
+            "export type StripKind = 'wave' | 'arch' | 'three' | 'cap';",
             '',
             'export interface StripTag {',
-            '  /** The part of the 0..100 box the island fills: left, top, width, height. */',
-            '  box: readonly [number, number, number, number];',
-            '  /** The middle of each clearing, in walking order (left to right). */',
+            '  /** Where it is cut: the top cut, and the bottom one (for the cap, the end of its art). */',
+            '  cut: readonly [number, number];',
+            '  /** The left and right edge of the meadow at a cut, the same on every slice. */',
+            '  side: readonly [number, number];',
+            '  /** The middle of each clearing, left to right: walking order, as drawn. */',
             '  stops: readonly (readonly [number, number])[];',
             '  /** How big a clearing is: its radius, outline and all. */',
             '  r: number;',
-            '  /** How wide the road is between clearings: outline and all, and the sand alone. */',
-            '  road: readonly [number, number];',
-            '  /** Where the road crosses the bottom edge, and the top edge (just inside the outline). */',
-            '  enter: readonly [number, number];',
-            '  leave: readonly [number, number];',
-            '  /** The middle of the road a little further in from each of those. */',
-            '  enterIn: readonly [number, number];',
-            '  leaveIn: readonly [number, number];',
             '  /** Free grass, biggest first: the middle and radius of a round spot nothing is on. */',
             '  grass: readonly (readonly [number, number, number])[];',
             '}',
@@ -347,13 +349,13 @@ def trace(canvas, names):
     return paths
 
 
-def to_units(d, tx, ty, scale):
-    """Path data in the game's 0..100 box, one decimal, curves relative (shorter)."""
+def to_units(d, tx, ty, scale, digits=1):
+    """Path data in the game's 0..100 box, one decimal (or `digits`), curves relative (shorter)."""
     def r(v):
-        return round(v * 10) / 10
+        return round(v * 10 ** digits) / 10 ** digits
 
     def f(v):
-        t = f'{v:.1f}'.rstrip('0').rstrip('.')
+        t = f'{v:.{digits}f}'.rstrip('0').rstrip('.')
         t = '0' if t == '-0' else t
         return t.replace('0.', '.', 1) if t.startswith(('0.', '-0.')) else t
 
@@ -381,8 +383,126 @@ def to_units(d, tx, ty, scale):
     return text.replace(' -', '-')
 
 
-def tags(canvas, names, stops, scale):
-    """What the game needs to know about a strip: its clearings, the two road ends, the free grass."""
+def ribbon(pieces, kinds, palettes, wide):
+    """Make slices of one long meadow join: straighten every cut to the same cross-section.
+
+    A strip is cut flat at its top and bottom, a cap at its top only. A generator draws the cuts
+    nearly alike, never exactly, so each slice is stretched a little from side to side until the
+    eight places that matter on a cut (the meadow's two edges, the inside of its outline on each
+    side, the road's two edges and its sand's two edges) sit where they do on every other cut: the
+    bottom cut has the road at the left, the top cut is its mirror image. The stretch fades from
+    one cut to the other. The last few rows at every cut are then made the very same row (the
+    average of all the cuts), so the tracer sees the same thing at each of them, and that row is
+    repeated past the cut, so the traced shape runs on and the game can clip it there, clean.
+    All of it is done at the size the pieces are traced at (they come out `wide` pixels across, and
+    go on the canvas as they are), with every mark on a whole pixel: the tracer follows pixels, so
+    a mark between two pixels would land half a pixel off on a slice turned left to right.
+    Returns the new pieces and, per piece, where its cuts and the meadow's sides are, in its pixels.
+    """
+    PAD, MORE, IN, SAME = 20, 8, 2, 1
+    width = float(wide - 2 * PAD)
+    shrink = width / np.mean([(p[:, :, 3] > 128).sum(axis=1).max() for p in pieces])
+    pieces = [np.array(Image.fromarray(p).resize((round(p.shape[1] * shrink), round(p.shape[0] * shrink)), Image.LANCZOS))
+              for p in pieces]
+
+    def marks(piece, y, palette):
+        names = list(palette)
+        refs = np.array([[int(palette[n][i:i + 2], 16) for i in (1, 3, 5)] for n in names])
+
+        def at(row):
+            solid = row[:, 3] > 128
+            pick = ((row[:, None, :3].astype(int) - refs[None]) ** 2).sum(axis=2).argmin(axis=1)
+
+            def longest(which):
+                on = solid & np.isin(pick, [names.index(n) for n in which])
+                return max(runs(on, 1), key=lambda r: r[1] - r[0])
+            xs = np.nonzero(solid)[0]
+            grass = np.nonzero(solid & (pick == names.index('grass')))[0]
+            (rl, rr), (sl, sr) = longest(['road', 'roaddark']), longest(['road'])
+            return [xs[0], grass[0], rl, sl, sr, rr, grass[-1] + 1, xs[-1] + 1]
+        step = 2 if y < piece.shape[0] / 2 else -2
+        found = np.median([at(piece[y + k * step]) for k in range(3)], axis=0)
+        if not (np.diff(found) > 0).all():
+            sys.exit(f'a cut is not side, grass, road, grass, side: {found}')
+        return found
+
+    cuts = []
+    for piece, kind, palette in zip(pieces, kinds, palettes):
+        wide = (piece[:, :, 3] > 128).sum(axis=1)
+        full = np.nonzero(wide >= 0.9 * wide.max())[0]
+        y0 = int(full[0]) + IN
+        y1 = int(full[-1]) - IN if kind == 'strip' else piece.shape[0] - 1
+        cuts.append((y0, y1, marks(piece, y0, palette), marks(piece, y1, palette) if kind == 'strip' else None))
+    # Every cut as a bottom cut (road at the left), measured from the meadow's left edge.
+    seen = []
+    for (_, _, top, bottom), kind in zip(cuts, kinds):
+        if kind == 'strip':
+            seen += [bottom - bottom[0], (top[-1] - top)[::-1]]
+        else:
+            seen.append(top - top[0])
+    low = np.mean(seen, axis=0)
+    low = low * width / low[-1]
+    edge = (low[1] + width - low[6]) / 2
+    low[1], low[6] = edge, width - edge
+    low = np.round(low)
+    high = (width - low)[::-1]
+    out, known = [], []
+    far = np.array([-5000.0, 5000.0])
+    for piece, kind, (y0, y1, top, bottom) in zip(pieces, kinds, cuts):
+        to = np.arange(int(width) + 2 * PAD, dtype=float)
+        ask_top, ask_bottom = (high, low) if kind == 'strip' else (low, low)
+
+        def source(ask, got):
+            # Where each new column comes from: the marks go to their places, the rest follows.
+            a = np.concatenate([[ask[0] + PAD + far[0]], ask + PAD, [ask[-1] + PAD + far[1]]])
+            g = np.concatenate([[got[0] + far[0]], got, [got[-1] + far[1]]])
+            return np.interp(to, a, g)
+        from_top = source(ask_top, top)
+        from_bottom = source(ask_bottom, bottom) if kind == 'strip' else from_top
+        cols = np.arange(piece.shape[1])
+        rows = []
+        for y in range(y0, y1 + 1):
+            t = (y - y0) / max(1, y1 - y0)
+            x = (1 - t) * from_top + t * from_bottom
+            rows.append(np.stack([np.interp(x, cols, piece[y, :, c], left=0, right=0) for c in range(4)], axis=1))
+        out.append(rows)
+        known.append({'cut': (MORE, MORE + y1 + 1 - y0), 'side': (PAD, PAD + width)})
+    # The one row every cut gets: as a bottom cut, and turned left to right for a top cut.
+    same = np.mean([row for rows, kind in zip(out, kinds)
+                    for row in ([rows[0][::-1], rows[-1]] if kind == 'strip' else [rows[0]])], axis=0)
+    for i, kind in enumerate(kinds):
+        rows = out[i]
+        first = same[::-1] if kind == 'strip' else same
+        rows = [first] * (MORE + SAME) + rows[SAME:]
+        if kind == 'strip':
+            rows = rows[:-SAME] + [same] * (MORE + SAME)
+        out[i] = np.clip(np.round(np.array(rows)), 0, 255).astype(np.uint8)
+    return out, known
+
+
+def layers(canvas, names):
+    """A slice of meadow as four shapes, bottom first: grass, its outline, the road's outline, the sand.
+
+    Each shape is only its own color's part of the picture, tucked a few pixels under the shape
+    drawn over it. Shapes lying whole on one another would let the lower one show as a hairline
+    wherever they end together: around the edge, and along every cut the game clips them at.
+    """
+    from scipy import ndimage
+    part = {n: (canvas == KEYS[i]).all(axis=2) for i, n in enumerate(names)}
+    solid = np.any(list(part.values()), axis=0)
+
+    def grown(m):
+        return ndimage.binary_dilation(m, iterations=3)
+    return [
+        ('grass', grown(part['grass']) & ndimage.binary_erosion(solid, iterations=2, border_value=1)),
+        ('grassdark', part['grassdark']),
+        ('roaddark', part['roaddark'] | (grown(part['roaddark']) & part['road'])),
+        ('road', part['road']),
+    ]
+
+
+def tags(canvas, names, stops, scale, cut, side):
+    """What the game needs to know about a slice: its cuts and sides, its clearings, its free grass."""
     from scipy import ndimage
 
     def mask(*which):
@@ -391,58 +511,34 @@ def tags(canvas, names, stops, scale):
     def u(v):
         return round(float(v) * scale, 1)
 
-    road = mask('road', 'roaddark')
-    solid = ~(canvas == BACK).all(axis=2)
-    ys, xs = np.nonzero(solid)
-    box = [u(xs.min()), u(ys.min()), u(xs.max() + 1 - xs.min()), u(ys.max() + 1 - ys.min())]
-    # A clearing is where the road is widest.
-    deep = ndimage.distance_transform_edt(road)
-    # Its middle is the middle of its sand, taken well inside so the roads running into it do not pull it.
-    sand_deep = ndimage.distance_transform_edt(mask('road'))
-    blobs, n = ndimage.label(sand_deep > 0.5 * sand_deep.max())
-    if n != stops:
-        sys.exit(f'expected {stops} clearings on a strip, found {n}')
-    spots = sorted((x, y) for y, x in ndimage.center_of_mass(blobs > 0, blobs, range(1, n + 1)))
-    r = float(np.mean(ndimage.maximum(deep, blobs, range(1, n + 1))))
-    # How wide the road is between clearings, outline and all, and the sand alone: twice the
-    # usual depth along its middle line.
-    def width(m):
-        d = ndimage.distance_transform_edt(m)
-        ridge = m & (d == ndimage.maximum_filter(d, 5)) & (deep < 0.45 * deep.max()) & (d > 0.15 * deep.max())
-        return 2 * float(np.median(d[ridge]))
-    wide, sand = width(road), width(mask('road'))
-    # The island's outline runs across the road where it comes in and where it leaves, so the
-    # road is near the outside only there: once at the bottom, once at the top.
-    inside = ndimage.distance_transform_edt(solid)
-    cuts, n = ndimage.label(road & (inside <= 0.024 * canvas.shape[0]))
-    sizes = ndimage.sum(cuts > 0, cuts, range(1, n + 1))
-    ends = [e for _, e in sorted(zip(sizes, ndimage.center_of_mass(cuts > 0, cuts, range(1, n + 1))), reverse=True)[:2]]
-    if len(ends) != 2:
-        sys.exit('a strip must have two road ends')
-    (ey, ex), (ly, lx) = sorted(ends, reverse=True)
-    if not ex < lx:
-        sys.exit('a strip must have the road in at the bottom left and out at the top right')
-
-    def further(y, x):
-        # The middle of the road a little way in from that end: which way the road runs there.
-        yy, xx = np.ogrid[:road.shape[0], :road.shape[1]]
-        near = road & (np.hypot(yy - y, xx - x) * scale < 9) & (inside * scale > 4.5) & (inside * scale < 6.5)
-        cy, cx = ndimage.center_of_mass(near)
-        return [u(cx), u(cy)]
-    # Free grass: the roomiest round spots, each clear of the ones already taken.
-    room = ndimage.distance_transform_edt(mask('grass'))
+    spots, r = [], 0.0
+    if stops:
+        # A clearing is where the road is widest. Its middle is the middle of its sand, taken well
+        # inside so the roads running into it do not pull it.
+        deep = ndimage.distance_transform_edt(mask('road', 'roaddark'))
+        sand_deep = ndimage.distance_transform_edt(mask('road'))
+        blobs, n = ndimage.label(sand_deep > 0.5 * sand_deep.max())
+        if n != stops:
+            sys.exit(f'expected {stops} clearings on a strip, found {n}')
+        spots = sorted((x, y) for y, x in ndimage.center_of_mass(blobs > 0, blobs, range(1, n + 1)))
+        r = float(np.mean(ndimage.maximum(deep, blobs, range(1, n + 1))))
+    # Free grass: the roomiest round spots between the cuts, each clear of the ones already taken.
+    grass_mask = mask('grass')
+    grass_mask[:int(np.ceil(cut[0] / scale))] = False
+    grass_mask[int(cut[1] / scale):] = False
+    room = ndimage.distance_transform_edt(grass_mask)
     grass = []
     while len(grass) < 12:
         y, x = np.unravel_index(room.argmax(), room.shape)
         rad = room[y, x]
-        if rad * scale < 4:
+        if rad * scale < 3.2:
             break
         grass.append([u(x), u(y), u(rad)])
         yy, xx = np.ogrid[:room.shape[0], :room.shape[1]]
         room = np.minimum(room, np.maximum(np.hypot(yy - y, xx - x) - rad * 1.15, 0))
-    return ('{ box: %s, stops: %s, r: %s, road: %s,\n    enter: %s, enterIn: %s, leave: %s, leaveIn: %s,\n    grass: %s }'
-            % (box, [[u(x), u(y)] for x, y in spots], u(r), [u(wide), u(sand)],
-               [u(ex), u(ey)], further(ey, ex), [u(lx), u(ly)], further(ly, lx), grass))
+    return ('{ cut: %s, side: %s, stops: %s, r: %s,\n    grass: %s }'
+            % ([round(cut[0], 2), round(cut[1], 2)], [round(side[0], 2), round(side[1], 2)],
+               [[u(x), u(y)] for x, y in spots], u(r), grass))
 
 
 def bake(name, preview=None):
@@ -453,6 +549,11 @@ def bake(name, preview=None):
         return None, {}
     order = list(rec['palette'])
     pieces = cut(Image.open(sheet), len(order), rec.get('clean', False))
+    known = [None] * len(pieces)
+    if rec.get('ribbon'):
+        # Made at the size they are traced at: as wide as the widest piece is on the canvas.
+        pieces, known = ribbon(pieces, [rec['ribbon'][k] for k in order], [rec['palette'][k] for k in order],
+                               int(rec.get('side', TRACE_SIDE) * FIT))
     if rec['layout'] == 'stand':
         side = round(max(p.shape[0] for p in pieces) / TALL)
     else:
@@ -464,7 +565,7 @@ def bake(name, preview=None):
     sizes = {}
     boxes = []
     found = []
-    for key, piece in zip(order, pieces):
+    for key, piece, where in zip(order, pieces, known):
         palette = rec['palette'][key]
         names = list(palette)
         placed = place(piece, side, name == 'friends' and key in MIRROR, rec['layout'], trace_side)
@@ -473,27 +574,27 @@ def bake(name, preview=None):
         box = [round(float(v) * scale, 1) for v in (xs.min(), ys.min(), xs.max() + 1 - xs.min(), ys.max() + 1 - ys.min())]
         boxes.append(f'  {key}: {box},')
         if rec.get('stops'):
-            found.append(f'  {key}: {tags(canvas, names, rec["stops"][key], scale)},')
+            # The piece sits in the middle of the shared canvas: its own pixels, in the 0..100 box.
+            h, w = piece.shape[:2]
+            cut_at = [((side - h) // 2 + v) * 100 / side for v in where['cut']]
+            side_at = [((side - w) // 2 + v) * 100 / side for v in where['side']]
+            found.append(f'  {key}: {tags(canvas, names, rec["stops"][key], scale, cut_at, side_at)},')
         if preview:
             Image.fromarray(canvas).save(Path(preview) / f'{name}-{key}-snapped.png')
-        body = [(n, to_units(d, tx, ty, scale)) for n, d, tx, ty in trace(canvas, names)]
+        if rec.get('layers'):
+            body = []
+            for color, on in layers(canvas, names):
+                one = np.zeros_like(canvas)
+                one[:] = BACK
+                one[on] = KEYS[0]
+                body += [(color, to_units(d, tx, ty, scale, rec.get('digits', 1))) for _, d, tx, ty in trace(one, [color])]
+        else:
+            body = [(n, to_units(d, tx, ty, scale)) for n, d, tx, ty in trace(canvas, names)]
         ground = rec.get('ground')
         if ground and body and body[0][1].startswith('M0 0') and len(body[0][1]) < 120:
             edge = next(d for n, d in body if n == ground)
             outer = re.findall(r'M[^M]*', edge)[0]
             body[0] = (body[0][0], outer if outer.endswith('z') else outer + 'z')
-        if rec.get('base') and body:
-            # The tracer's first shape is the whole piece, in the road's outline color: the road's
-            # outline is that shape showing through, and so is a brown hairline around the island.
-            # So the whole piece goes green, and the road gets its outline back as a shape of its
-            # own (the road, outline and all, traced alone) under the sand.
-            body[0] = (rec['base'], body[0][1])
-            whole = np.zeros_like(canvas)
-            whole[:] = BACK
-            whole[np.any([(canvas == KEYS[names.index(n)]).all(axis=2) for n in ('road', 'roaddark')], axis=0)] = KEYS[0]
-            under = [('roaddark', to_units(d, tx, ty, scale)) for _, d, tx, ty in trace(whole, ['roaddark'])]
-            at = next(i for i, (n, _) in enumerate(body) if n == 'road')
-            body[at:at] = under
         sizes[key] = sum(len(d) for _, d in body)
         lines.append(f'  {key}: [')
         for n, d in body:

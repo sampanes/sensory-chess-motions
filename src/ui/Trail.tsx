@@ -15,11 +15,13 @@
 // the throbbing one. Everything is open: there are no locks here.
 //
 // The road is John's art, stacked by the game: each chapter is a pile of drawn
-// strips of meadow (sheet 12, stripArt.ts), three or four clearings to a strip,
-// every other one turned left to right so the road snakes up the screen. The
-// bake found each strip's clearings, road ends and free grass, so the buttons
-// sit on the drawn clearings and the stickers of sheet 11 (the flag, and
-// scenery set on the free grass, different on every strip) need no placing by hand.
+// slices of one long meadow (sheet 13, stripArt.ts): strips with three or four
+// clearings, cut straight across, and a rounded cap at each end. The bake made
+// every cut the same across (or its mirror image), so the slices join without a
+// seam, turned over as needed, and the road snakes up the screen. It also found
+// each strip's clearings and free grass: the buttons sit on the drawn clearings,
+// and the stickers of sheet 11 (the flag, and scenery set on the free grass,
+// different on every slice) need no placing by hand.
 //
 // The puzzles behind the lab's own modes (count the hops, catch, helpers,
 // helpers 2 and their real look) are saved as finished from here, under their
@@ -316,13 +318,17 @@ export function LabHome({ progress, onGrownUps }: { progress: Progress; onGrownU
 
 // ---- A door's road ---------------------------------------------------------
 
-const ROAD = '#efc07f';
 const ROAD_DARK = '#8c3c02';
 
-/** How far a strip's road end stands above the end of the road below it: the two islands just touch there. */
-const SEAM = 2;
 /** A clearing's button is a little bigger than the drawn clearing it sits on. */
-const BUTTON = 1.14;
+const BUTTON = 1.1;
+/** The slices lie over each other by a hair, so no line of sky shows between them. */
+const LAP = 0.12;
+/** The meadow's left and right edge at a cut: the bake made them the same on every slice. */
+const SIDE = STRIP_TAGS.wave.side;
+/** Room at each side for the bumps of the meadow's edge, which stand out past it. */
+const MARGIN = 3.6;
+const MAP_W = SIDE[1] - SIDE[0] + 2 * MARGIN;
 
 /**
  * The strips for a chapter of `n` puzzles, bottom first: fours and threes that add up to `n`
@@ -342,49 +348,54 @@ function stripsFor(n: number): StripKind[] {
   return kinds;
 }
 
-interface Laid {
-  kind: StripKind;
-  /** Every other strip is turned left to right, so the road snakes. */
-  flip: boolean;
-  /** Where the strip's own box sits on the map. */
-  ox: number;
-  oy: number;
-}
-
-/** A point of a strip's art, on the map. */
-function onMap(l: Laid, [x, y]: readonly [number, number]): [number, number] {
-  const [bx, by, bw] = STRIP_TAGS[l.kind].box;
-  return [l.ox + (l.flip ? bx + bw - x : x - bx), l.oy + y - by];
-}
-
-/** Stack the strips: each one's road comes in where the road of the one below it left. */
-function lay(kinds: readonly StripKind[]): { strips: Laid[]; w: number; h: number } {
-  const strips: Laid[] = [];
-  for (const [i, kind] of kinds.entries()) {
-    const l: Laid = { kind, flip: i % 2 === 1, ox: 0, oy: 0 };
-    if (i > 0) {
-      const prev = strips[i - 1];
-      const [px, py] = onMap(prev, STRIP_TAGS[prev.kind].leave);
-      const [ex, ey] = onMap(l, STRIP_TAGS[kind].enter);
-      l.ox = px - ex;
-      l.oy = py - ey - SEAM;
-    }
-    strips.push(l);
-  }
-  const left = Math.min(...strips.map((l) => l.ox));
-  const top = Math.min(...strips.map((l) => l.oy));
-  for (const l of strips) { l.ox -= left; l.oy -= top; }
-  return {
-    strips,
-    w: Math.max(...strips.map((l) => l.ox + STRIP_TAGS[l.kind].box[2])),
-    h: Math.max(...strips.map((l) => l.oy + STRIP_TAGS[l.kind].box[3])),
-  };
-}
-
 function hash(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
+}
+
+interface Laid {
+  kind: StripKind;
+  /** Turned left to right, and upside down. */
+  flipH: boolean;
+  flipV: boolean;
+  /** Where its upper edge sits on the map, and how tall it is. */
+  top: number;
+  h: number;
+}
+
+/** A point of a slice's art, on the map. */
+function onMap(l: Laid, [x, y]: readonly [number, number]): [number, number] {
+  const [c0, c1] = STRIP_TAGS[l.kind].cut;
+  return [(l.flipH ? SIDE[0] + SIDE[1] - x : x) - SIDE[0] + MARGIN, l.top + (l.flipV ? c1 - y : y - c0)];
+}
+
+/**
+ * Stack a chapter, bottom first: the cap where the road starts, its strips, the cap turned over
+ * where the road ends. Every cut is the same across or its mirror image (the road at the left, or
+ * at the right), so a slice only has to be turned until its lower cut has the road where the
+ * slice under it left it. There are two ways to turn it each time; which one changes along the road.
+ */
+function lay(kinds: readonly StripKind[], seed: string): { slices: Laid[]; strips: Laid[]; h: number } {
+  const strips: Laid[] = kinds.map((kind, i) => {
+    const turned = hash(`${seed}/turn/${i}`) % 2 === 1;
+    // An even strip takes the road in at the left: as drawn, or turned both ways. An odd one at the right.
+    return { kind, flipH: turned, flipV: (i % 2 === 1) !== turned, top: 0, h: 0 };
+  });
+  const slices: Laid[] = [
+    { kind: 'cap', flipH: false, flipV: false, top: 0, h: 0 },
+    ...strips,
+    // The last strip lets the road out at the right if it is an even one.
+    { kind: 'cap', flipH: (kinds.length - 1) % 2 === 0, flipV: true, top: 0, h: 0 },
+  ];
+  let y = 0;
+  for (const l of [...slices].reverse()) {
+    const [c0, c1] = STRIP_TAGS[l.kind].cut;
+    l.top = y;
+    l.h = c1 - c0;
+    y += l.h;
+  }
+  return { slices, strips, h: y };
 }
 
 const BIG: readonly MeadowKind[] = ['tree', 'pond', 'bush', 'stump', 'pebbles'];
@@ -393,26 +404,21 @@ const SMALL: readonly MeadowKind[] = ['pink', 'tuft', 'blue', 'mushroom', 'pink'
 interface Bit { kind: MeadowKind; x: number; y: number; size: number }
 
 /**
- * Scenery for a chapter: stickers on some of the free grass of its strips. The same strip comes
+ * Scenery for a chapter: stickers on some of the free grass of its slices. The same strip comes
  * around many times, so which spots are used, and what stands on them, turns on the chapter and
- * on where the strip is in it.
+ * on where the slice is in it.
  */
-function scenery(strips: readonly Laid[], seed: string): Bit[] {
+function scenery(slices: readonly Laid[], seed: string): Bit[] {
   const bits: Bit[] = [];
   let big = hash(seed) % BIG.length;
   let small = hash(`${seed}!`) % SMALL.length;
-  for (const [i, l] of strips.entries()) {
-    const tag = STRIP_TAGS[l.kind];
-    // The strip above lies over this one's top edge: nothing stands there.
-    const ceiling = i < strips.length - 1 ? tag.leave[1] + 3.2 - SEAM : -Infinity;
+  for (const [i, l] of slices.entries()) {
     const want = 2 + (hash(`${seed}/${i}`) % 2);
     let put = 0;
-    for (const [k, [x, y, room]] of tag.grass.entries()) {
+    for (const [k, [x, y, r]] of STRIP_TAGS[l.kind].grass.entries()) {
       if (put >= want) break;
       // Leave some of the grass empty, a different part each time.
       if (hash(`${seed}/${i}/${k}`) % 5 < 2) continue;
-      const r = Math.min(room, y - ceiling);
-      if (r < 3) continue;
       const kind = r >= 5.6 ? BIG[big++ % BIG.length] : SMALL[small++ % SMALL.length];
       const most = kind === 'pink' || kind === 'blue' || kind === 'tuft' ? 7 : kind === 'mushroom' || kind === 'pebbles' ? 8.5 : 12;
       const [mx, my] = onMap(l, [x, y]);
@@ -432,29 +438,17 @@ function Patch({ chapter, done, now, onPlay, nowRef }: {
   nowRef: (el: HTMLButtonElement | null) => void;
 }) {
   const map = useMemo(() => {
-    const { strips, w, h } = lay(stripsFor(chapter.stops.length));
-    // Every drawn clearing in walking order: where it is and how big.
-    const spots = strips.flatMap((l) => STRIP_TAGS[l.kind].stops.map((p) => ({ at: onMap(l, p), r: STRIP_TAGS[l.kind].r })));
-    const bits = scenery(strips, chapter.key);
-    // Where one strip's road meets the next: a short stretch of road laid over both outlines.
-    const joins = strips.slice(1).map((l, i) => {
-      const below = strips[i];
-      const a = onMap(below, STRIP_TAGS[below.kind].leave);
-      const b = onMap(l, STRIP_TAGS[l.kind].enter);
-      // A little way back along each road, so the stretch starts and ends on road.
-      const back = (from: [number, number], to: [number, number], far: number): [number, number] => {
-        const len = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
-        return [from[0] + ((to[0] - from[0]) / len) * far, from[1] + ((to[1] - from[1]) / len) * far];
-      };
-      const a2 = onMap(below, STRIP_TAGS[below.kind].leaveIn);
-      const b2 = onMap(l, STRIP_TAGS[l.kind].enterIn);
-      const d = (far: number) => `M${[back(a, a2, far), a, b, back(b, b2, far)].map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L')}`;
-      // The sand runs on a little past the outline at both ends, so no seam shows.
-      return { dark: d(0.5), sand: d(1.3), road: STRIP_TAGS[l.kind].road };
+    const { slices, strips, h } = lay(stripsFor(chapter.stops.length), chapter.key);
+    // Every drawn clearing in walking order: where it is and how big. A strip turned upside
+    // down is walked from the other end.
+    const spots = strips.flatMap((l) => {
+      const { stops, r } = STRIP_TAGS[l.kind];
+      return (l.flipV ? [...stops].reverse() : stops).map((p) => ({ at: onMap(l, p), r }));
     });
-    return { strips, w, h, spots, bits, joins };
+    return { slices, h, spots, bits: scenery(slices, chapter.key) };
   }, [chapter]);
-  const { w, h, spots } = map;
+  const { h, spots } = map;
+  const w = MAP_W;
   const finished = chapter.stops.every((s) => done.includes(s.id));
   // The sign is a button too: it plays this chapter's next puzzle (the first again, once all are done).
   const next = chapter.stops.find((s) => !done.includes(s.id)) ?? chapter.stops[0];
@@ -463,20 +457,17 @@ function Patch({ chapter, done, now, onPlay, nowRef }: {
       <div className="trail-patch">
         <div className="trail-map" style={{ aspectRatio: `${w} / ${h}` }}>
           <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
-            {map.strips.map((l, i) => {
-              const [bx, by, bw] = STRIP_TAGS[l.kind].box;
+            {map.slices.map((l, i) => {
+              const [c0, c1] = STRIP_TAGS[l.kind].cut;
+              // The art runs on past its cuts; each slice is shown from cut to cut.
               return (
-                <g key={i} transform={l.flip ? `translate(${l.ox + bx + bw} ${l.oy - by}) scale(-1 1)` : `translate(${l.ox - bx} ${l.oy - by})`}>
-                  {STRIP_PATHS[l.kind].map(([fill, d], k) => <path key={k} d={d} fill={fill} />)}
-                </g>
+                <svg key={i} x={0} y={l.top - LAP} width={w} height={l.h + 2 * LAP} viewBox={`${SIDE[0] - MARGIN} ${c0 - LAP} ${w} ${l.h + 2 * LAP}`} preserveAspectRatio="none">
+                  <g transform={`translate(${l.flipH ? SIDE[0] + SIDE[1] : 0} ${l.flipV ? c0 + c1 : 0}) scale(${l.flipH ? -1 : 1} ${l.flipV ? -1 : 1})`}>
+                    {STRIP_PATHS[l.kind].map(([fill, d], k) => <path key={k} d={d} fill={fill} />)}
+                  </g>
+                </svg>
               );
             })}
-            {map.joins.map((j, i) => (
-              <g key={i} fill="none" strokeLinejoin="round">
-                <path d={j.dark} stroke={ROAD_DARK} strokeWidth={j.road[0]} />
-                <path d={j.sand} stroke={ROAD} strokeWidth={j.road[1]} />
-              </g>
-            ))}
             {map.bits.map((b, i) => <MeadowBit key={i} kind={b.kind} x={b.x} y={b.y} size={b.size} />)}
           </svg>
           {/* Each clearing is a raised button: one puzzle. */}
