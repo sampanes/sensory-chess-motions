@@ -337,53 +337,54 @@ function Patch({ chapter, done, now, onPlay, nowRef }: {
   // The road comes in from the bottom edge, as on the road signs.
   const d = `M${spots[0][0]} ${h + 20} ${spots.map(([x, y]) => `L${x} ${y}`).join(' ')}`;
   const finished = chapter.stops.every((s) => done.includes(s.id));
+  // The sign is a button too: it plays this chapter's next puzzle (the first again, once all are done).
+  const next = chapter.stops.find((s) => !done.includes(s.id)) ?? chapter.stops[0];
   return (
     <section className="trail-chapter" style={{ background: chapter.sky }} aria-label={chapter.name}>
       <div className="trail-patch">
         <div className="trail-map" style={{ aspectRatio: `${w} / ${h}` }}>
-        <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
-          <path d={d} fill="none" stroke={ROAD_DARK} strokeWidth={36} strokeLinecap="round" strokeLinejoin="round" />
-          {spots.map(([x, y], k) => <circle key={k} cx={x} cy={y} r={35} fill={ROAD_DARK} />)}
-          <path d={d} fill="none" stroke={ROAD} strokeWidth={25} strokeLinecap="round" strokeLinejoin="round" />
-          {spots.map(([x, y], k) => <circle key={k} cx={x} cy={y} r={29.5} fill={ROAD} />)}
+          <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+            <path d={d} fill="none" stroke={ROAD_DARK} strokeWidth={34} strokeLinecap="round" strokeLinejoin="round" />
+            <path d={d} fill="none" stroke={ROAD} strokeWidth={23} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {/* Each clearing is a raised button: one puzzle. */}
           {chapter.stops.map((s, k) => {
             const [x, y] = spots[k];
-            if (done.includes(s.id)) {
-              return (
-                <g key={s.id}>
-                  <path d={`M${x - 9} ${y + 20} L${x - 9} ${y - 26}`} stroke="#15803d" strokeWidth={7} strokeLinecap="round" />
-                  <path d={`M${x - 9} ${y - 26} L${x + 21} ${y - 15} L${x - 9} ${y - 4} Z`} fill="#ef4444" stroke="#b91c1c" strokeWidth={4} strokeLinejoin="round" />
-                </g>
-              );
-            }
-            if (s.id !== now) return null;
+            const state = done.includes(s.id) ? 'done' : s.id === now ? 'now' : 'wait';
             return (
-              <g key={s.id} className="fork-end now" style={{ transformOrigin: `${x}px ${y}px` }}>
-                <circle cx={x} cy={y} r={21} fill="#fde047" stroke={ROAD_DARK} strokeWidth={6} />
-                <circle cx={x} cy={y} r={8} fill={ROAD_DARK} />
-              </g>
+              <button
+                key={s.id}
+                ref={s.id === now ? nowRef : undefined}
+                className={`trail-stop ${state}`}
+                style={{ left: `${(x / w) * 100}%`, top: `${(y / h) * 100}%`, width: `${(70 / w) * 100}%` }}
+                aria-label={`${chapter.name}, puzzle ${k + 1}${state === 'done' ? ', done' : ''}`}
+                onClick={() => { wakeAudio(); sfx.tap(); onPlay(s); }}
+              >
+                {state === 'done' && (
+                  <svg viewBox="-50 -50 100 100" aria-hidden="true">
+                    <path d="M-13 30 L-13 -34" stroke="#15803d" strokeWidth={10} strokeLinecap="round" />
+                    <path d="M-13 -34 L30 -18 L-13 -2 Z" fill="#ef4444" stroke="#b91c1c" strokeWidth={6} strokeLinejoin="round" />
+                  </svg>
+                )}
+                {state === 'now' && (
+                  <svg viewBox="-50 -50 100 100" className="trail-now" aria-hidden="true">
+                    <circle r={30} fill="#fde047" stroke={ROAD_DARK} strokeWidth={9} />
+                    <circle r={11} fill={ROAD_DARK} />
+                  </svg>
+                )}
+              </button>
             );
           })}
-        </svg>
-        {chapter.stops.map((s, k) => {
-          const [x, y] = spots[k];
-          return (
-            <button
-              key={s.id}
-              ref={s.id === now ? nowRef : undefined}
-              className="trail-stop"
-              style={{ left: `${(x / w) * 100}%`, top: `${(y / h) * 100}%`, width: `${(80 / w) * 100}%` }}
-              aria-label={`${chapter.name}, puzzle ${k + 1}${done.includes(s.id) ? ', done' : ''}`}
-              onClick={() => { wakeAudio(); sfx.tap(); onPlay(s); }}
-            />
-          );
-        })}
         </div>
       </div>
-      <div className="trail-sign">
+      <button
+        className="trail-sign"
+        aria-label={`${chapter.name}: play the next one`}
+        onClick={() => { wakeAudio(); sfx.tap(); onPlay(next); }}
+      >
         <div className={`bubble ${chapter.bubble ?? ''}`} style={chapter.bubble ? undefined : { background: chapter.sky }}>{chapter.picture}</div>
         {finished && <StarIcon className="trail-sign-star" />}
-      </div>
+      </button>
     </section>
   );
 }
