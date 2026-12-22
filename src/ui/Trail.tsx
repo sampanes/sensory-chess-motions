@@ -12,7 +12,9 @@
 // patch of meadow under its own sky. A flag stands on every finished clearing
 // and the first unfinished one throbs, the same marks as the crossroads and
 // road signs of the helper puzzles (ForkSign.tsx). The door opens scrolled to
-// the throbbing one. Everything is open: there are no locks here.
+// the throbbing one, and whenever that one is scrolled out of sight a round
+// button with the same throbbing mark and an arrow floats at the edge it went
+// off: a tap rolls the road back to it. Everything is open: there are no locks.
 //
 // The road is John's art, stacked by the game: each chapter is a pile of drawn
 // slices of one long meadow (sheet 13, stripArt.ts): strips with three or four
@@ -27,7 +29,7 @@
 // helpers 2 and their real look) are saved as finished from here, under their
 // level ids (the real look adds "-real"); they had no saved progress before.
 
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
 import { BOSS_LEVELS } from '../content/bosses.ts';
 import { CATCH_LEVELS, CATCH_SKY } from '../content/catch.ts';
@@ -48,6 +50,7 @@ import { COUNT_TREATS, REAL_SKY } from './LabScreen.tsx';
 import { MeadowBit } from './Meadow.tsx';
 import type { MeadowKind } from './meadowArt.ts';
 import { MeetFriend } from './MeetFriend.tsx';
+import { reducedMotion } from './motion.ts';
 import { PlayScreen } from './PlayScreen.tsx';
 import { RealPiece } from './RealPiece.tsx';
 import { SetupPicture, SetupScreen } from './SetupScreen.tsx';
@@ -521,6 +524,19 @@ export function RoadScreen({ door: id, progress }: { door: DoorId; progress: Pro
   useEffect(() => {
     (nowEl.current ?? end.current)?.scrollIntoView({ block: 'center' });
   }, [id]);
+  // Which way the clearing to play next lies, once it is scrolled out of sight.
+  const [lost, setLost] = useState<'up' | 'down' | null>(null);
+  useEffect(() => {
+    const el = nowEl.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    // The top bar covers the first of the screen, so a clearing under it counts as out of sight.
+    const io = new IntersectionObserver(([e]) => {
+      const { top, height } = e.boundingClientRect;
+      setLost(e.isIntersecting ? null : top + height / 2 < window.innerHeight / 2 ? 'up' : 'down');
+    }, { rootMargin: '-84px 0px 0px 0px', threshold: 0.3 });
+    io.observe(el);
+    return () => { io.disconnect(); setLost(null); };
+  }, [id, now]);
   return (
     <div className="screen trail">
       <div className="topbar trail-top">
@@ -541,6 +557,23 @@ export function RoadScreen({ door: id, progress }: { door: DoorId; progress: Pro
         ))}
         <div ref={end} />
       </div>
+      {lost && (
+        <button
+          className={`trail-find ${lost}`}
+          aria-label="Go to the next puzzle"
+          onClick={() => { wakeAudio(); sfx.tap(); nowEl.current?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' }); }}
+        >
+          <svg viewBox="-50 -50 100 100" aria-hidden="true">
+            <g transform={lost === 'up' ? 'scale(1 -1)' : undefined}>
+              <g className="trail-find-mark">
+                <circle cy={-13} r={18} fill="#fde047" stroke={ROAD_DARK} strokeWidth={6} />
+                <circle cy={-13} r={6.5} fill={ROAD_DARK} />
+              </g>
+              <path className="trail-find-arrow" d="M-17 20 L0 35 L17 20" fill="none" stroke={ROAD_DARK} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+          </svg>
+        </button>
+      )}
     </div>
   );
 }

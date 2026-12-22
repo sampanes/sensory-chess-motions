@@ -1463,6 +1463,30 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
 .trail-stop.done { background: #efc07f; }
 .trail-stop svg { width: 88%; height: 88%; overflow: visible; }
 .trail-now { animation: fork-now 0.9s ease-in-out infinite; }
+/* Find my spot: floats at the edge the clearing to play next went off (in the top bar, when that is up). */
+.trail-find {
+  position: fixed;
+  left: 50%;
+  z-index: 6;
+  width: 68px;
+  height: 68px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid #8c3c02;
+  box-shadow: 0 5px 0 #8c3c02, 0 9px 12px rgba(60, 30, 0, 0.28);
+  display: grid;
+  place-items: center;
+  animation: trail-find-in 0.2s ease-out both;
+}
+.trail-find.down { bottom: calc(18px + env(safe-area-inset-bottom)); }
+.trail-find.up { top: calc(5px + env(safe-area-inset-top)); }
+.trail-find:active { translate: -50% 4px; box-shadow: 0 1px 0 #8c3c02; }
+.trail-find svg { width: 86%; height: 86%; }
+.trail-find-arrow { animation: trail-find-bob 0.9s ease-in-out infinite; }
+@keyframes trail-find-in { from { opacity: 0; scale: 0.6; } }
+@keyframes trail-find-bob { 50% { transform: translateY(7px); } }
+@media (prefers-reduced-motion: reduce) { .trail-find, .trail-find-arrow { animation: none; } }
 .trail-sign { position: relative; width: 84px; }
 .trail-sign:active .bubble { scale: 0.92; }
 [data-screen='big'] .trail-sign { width: 120px; }

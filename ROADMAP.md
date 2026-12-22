@@ -445,7 +445,9 @@ chapter is one meadow made of drawn slices, strips with three or four clearings 
 at each end, turned over as needed so the road snakes, with his stickers set on the free grass,
 different on every slice. The slices tile: the bake straightens every cut to the same
 cross-section, so no join shows (`docs/ART_PROMPTS.md`, sheets 11 and 13; a first try with closed
-islands, sheet 12, showed its joins). The real home screen is untouched. Waiting on John's
+islands, sheet 12, showed its joins). When the throbbing clearing is scrolled out of sight, a round
+button with the same mark and an arrow floats at the edge it went off, and a tap rolls the road
+back to it. The real home screen is untouched. Waiting on John's
 verdict; open questions are locks, one shared set of progress for several kids, and what happens
 to the puzzle pictures the old pickers showed.
 
