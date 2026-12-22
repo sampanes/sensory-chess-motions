@@ -325,8 +325,14 @@ const ROAD_DARK = '#8c3c02';
 
 /** A clearing's button is a little bigger than the drawn clearing it sits on. */
 const BUTTON = 1.1;
-/** The slices lie over each other by a hair, so no line of sky shows between them. */
-const LAP = 0.12;
+/** The slices lie over each other a little (their art runs on past its cuts), so no line of sky shows between them. */
+const LAP = 0.15;
+/**
+ * The colors a slice is painted in, bottom first. A chapter is painted a color at a time, every
+ * slice's grass and then every slice's outlines: a slice painted whole would let the grass under
+ * its road show as a hairline along the soft edge it is clipped at.
+ */
+const COATS: readonly string[] = [...new Set(STRIP_PATHS.wave.map(([fill]) => fill))];
 /** The meadow's left and right edge at a cut: the bake made them the same on every slice. */
 const SIDE = STRIP_TAGS.wave.side;
 /** Room at each side for the bumps of the meadow's edge, which stand out past it. */
@@ -460,17 +466,17 @@ function Patch({ chapter, done, now, onPlay, nowRef }: {
       <div className="trail-patch">
         <div className="trail-map" style={{ aspectRatio: `${w} / ${h}` }}>
           <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
-            {map.slices.map((l, i) => {
+            {COATS.map((coat) => map.slices.map((l, i) => {
               const [c0, c1] = STRIP_TAGS[l.kind].cut;
               // The art runs on past its cuts; each slice is shown from cut to cut.
               return (
-                <svg key={i} x={0} y={l.top - LAP} width={w} height={l.h + 2 * LAP} viewBox={`${SIDE[0] - MARGIN} ${c0 - LAP} ${w} ${l.h + 2 * LAP}`} preserveAspectRatio="none">
+                <svg key={`${coat}${i}`} x={0} y={l.top - LAP} width={w} height={l.h + 2 * LAP} viewBox={`${SIDE[0] - MARGIN} ${c0 - LAP} ${w} ${l.h + 2 * LAP}`} preserveAspectRatio="none">
                   <g transform={`translate(${l.flipH ? SIDE[0] + SIDE[1] : 0} ${l.flipV ? c0 + c1 : 0}) scale(${l.flipH ? -1 : 1} ${l.flipV ? -1 : 1})`}>
-                    {STRIP_PATHS[l.kind].map(([fill, d], k) => <path key={k} d={d} fill={fill} />)}
+                    {STRIP_PATHS[l.kind].map(([fill, d], k) => fill === coat && <path key={k} d={d} fill={fill} />)}
                   </g>
                 </svg>
               );
-            })}
+            }))}
             {map.bits.map((b, i) => <MeadowBit key={i} kind={b.kind} x={b.x} y={b.y} size={b.size} />)}
           </svg>
           {/* Each clearing is a raised button: one puzzle. */}

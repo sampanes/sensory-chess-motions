@@ -384,100 +384,321 @@ def to_units(d, tx, ty, scale, digits=1):
 
 
 def ribbon(pieces, kinds, palettes, wide):
-    """Make slices of one long meadow join: straighten every cut to the same cross-section.
+    """Make slices of one long meadow join: tidy each one, and give every cut the same cross-section.
 
     A strip is cut flat at its top and bottom, a cap at its top only. A generator draws the cuts
-    nearly alike, never exactly, so each slice is stretched a little from side to side until the
-    eight places that matter on a cut (the meadow's two edges, the inside of its outline on each
-    side, the road's two edges and its sand's two edges) sit where they do on every other cut: the
-    bottom cut has the road at the left, the top cut is its mirror image. The stretch fades from
-    one cut to the other. The last few rows at every cut are then made the very same row (the
-    average of all the cuts), so the tracer sees the same thing at each of them, and that row is
-    repeated past the cut, so the traced shape runs on and the game can clip it there, clean.
-    All of it is done at the size the pieces are traced at (they come out `wide` pixels across, and
-    go on the canvas as they are), with every mark on a whole pixel: the tracer follows pixels, so
-    a mark between two pixels would land half a pixel off on a slice turned left to right.
-    Returns the new pieces and, per piece, where its cuts and the meadow's sides are, in its pixels.
+    nearly alike, never exactly, and its edges are ragged up close, so each slice is redrawn from
+    three plain shapes read off the picture: the meadow, the road with its outline, the road's sand.
+
+    - Where two bumps of the meadow's wavy side meet, the thin sliver of sky between them (which
+      traces as ragged ticks) is closed into a clean notch. Every cut counts as a mirror for
+      this, so the side comes to a cut the way it comes to any other notch.
+    - Each slice is stretched a little from side to side until the six places that matter on a cut
+      (the meadow's two edges, the road's two edges, its sand's two edges) sit where they do on
+      every other cut: the bottom cut has the road at the left, the top cut is its mirror image.
+      The stretch fades from one cut to the other.
+    - On the rows next to a cut the road is also held dead straight, row by row, easing back to
+      the road as drawn further in.
+    - The cut's own row is then repeated past the cut, so the traced shape runs on and the game can
+      clip it there, clean.
+    - The meadow's outline is drawn again as a band of one thickness along its edge (as drawn it
+      is nearly so), which is what makes it the same on both sides of every cut. Past a cut the
+      band follows the slice's mirror image, not the straight rows: the game lets two slices
+      overlap by a hair, and a band running straight on would stand out of the other slice's
+      notch there as a nub.
+
+    The shapes are kept soft (how much of each pixel they cover) until the end, so the stretching
+    costs no sharpness. All of it is done at the size the pieces are traced at (they come out
+    `wide` pixels across, and go on the canvas as they are), with every mark of a cut on a whole
+    pixel: the tracer follows pixels, so a mark between two pixels would land half a pixel off on a
+    slice turned left to right.
+    Returns the new pieces and, per piece, where its cuts and the meadow's sides are and what each
+    cut's marks are (for settle()), in its pixels.
     """
-    PAD, MORE, IN, SAME = 20, 8, 2, 1
+    from scipy import ndimage
+    PAD, MORE, IN = 20, 8, 2
+    HOLD, FADE = 8, 10        # rows next to a cut where the road is held straight, and eased back
+    CLOSE = 1.8               # slivers of sky up to twice this wide are closed
+    SOFT_EDGE, SOFT_ROAD = 1.0, 0.5
     width = float(wide - 2 * PAD)
     shrink = width / np.mean([(p[:, :, 3] > 128).sum(axis=1).max() for p in pieces])
-    pieces = [np.array(Image.fromarray(p).resize((round(p.shape[1] * shrink), round(p.shape[0] * shrink)), Image.LANCZOS))
-              for p in pieces]
+    names = list(palettes[0])
+    refs = np.array([[int(palettes[0][n][i:i + 2], 16) for i in (1, 3, 5)] for n in names])
 
-    def marks(piece, y, palette):
-        names = list(palette)
-        refs = np.array([[int(palette[n][i:i + 2], 16) for i in (1, 3, 5)] for n in names])
+    # The colors as drawn (the palette is what they become), to tell the shapes apart by: the road
+    # and its outline are warm (more red than green), and of those the sand is the bright one.
+    # Telling four colors apart by the nearest one would not do: a pixel half outline and half
+    # sand, or half outline and half grass, is nearest the meadow's dark green.
+    seen = {n: [] for n in names}
+    for piece in pieces:
+        rgb = piece[:, :, :3].astype(int)
+        pick = ((rgb[:, :, None, :] - refs[None, None]) ** 2).sum(axis=3).argmin(axis=2)
+        for k, n in enumerate(names):
+            seen[n].append(rgb[(piece[:, :, 3] > 250) & (pick == k)])
+    drawn = {n: np.median(np.concatenate(v), axis=0) for n, v in seen.items()}
+    warm_from = ((drawn['roaddark'][0] - drawn['roaddark'][1]) + (drawn['grass'][0] - drawn['grass'][1])) / 2
+    bright_from = (drawn['road'][0] + drawn['roaddark'][0]) / 2
+    dark_from = (drawn['grass'][1] + drawn['grassdark'][1]) / 2
 
-        def at(row):
-            solid = row[:, 3] > 128
-            pick = ((row[:, None, :3].astype(int) - refs[None]) ** 2).sum(axis=2).argmin(axis=1)
+    def spans(row):
+        """Where a soft row is on, to a part of a pixel: (from, to) pairs."""
+        out = []
+        for a, b in runs(row >= 0.5, 1):
+            left = a if a == 0 else a - 0.5 + (0.5 - row[a - 1]) / (row[a] - row[a - 1])
+            right = b if b == len(row) else b - 0.5 + (row[b - 1] - 0.5) / (row[b - 1] - row[b])
+            out.append((left, right))
+        return out
 
-            def longest(which):
-                on = solid & np.isin(pick, [names.index(n) for n in which])
-                return max(runs(on, 1), key=lambda r: r[1] - r[0])
-            xs = np.nonzero(solid)[0]
-            grass = np.nonzero(solid & (pick == names.index('grass')))[0]
-            (rl, rr), (sl, sr) = longest(['road', 'roaddark']), longest(['road'])
-            return [xs[0], grass[0], rl, sl, sr, rr, grass[-1] + 1, xs[-1] + 1]
-        step = 2 if y < piece.shape[0] / 2 else -2
-        found = np.median([at(piece[y + k * step]) for k in range(3)], axis=0)
+    def longest(found):
+        return max(found, key=lambda r: r[1] - r[0])
+
+    def shapes(piece, kind):
+        """A slice from cut to cut as three soft shapes, and how thick its meadow's outline is."""
+        piece = np.pad(piece, ((0, 0), (8, 8), (0, 0)))
+        rgb = piece[:, :, :3].astype(int)
+        solid = piece[:, :, 3] > 128
+        road = solid & (rgb[:, :, 0] - rgb[:, :, 1] > warm_from)
+        sand = road & (rgb[:, :, 0] > bright_from)
+        across = solid.sum(axis=1)
+        full = np.nonzero(across >= 0.9 * across.max())[0]
+        inset = int(round(IN / shrink))
+        y0 = int(full[0]) + inset
+        y1 = int(full[-1]) - inset if kind == 'strip' else piece.shape[0] - 1
+        # The outline's thickness: how deep in the meadow its first light green pixels lie.
+        deep = ndimage.distance_transform_edt(solid)
+        dark = solid & ~road & (rgb[:, :, 1] < dark_from)
+        first = solid & ~road & ~dark & ndimage.binary_dilation(dark) & (deep < 0.05 * across.max())
+        first[:y0 + 40] = False
+        if kind == 'strip':
+            first[y1 - 40:] = False
+        thick = (float(np.median(deep[first])) - 0.5) * shrink
+
+        def mirrored(m, far):
+            m = np.pad(m, ((far, far), (0, 0)), mode='symmetric')
+            if kind != 'strip':
+                m[-far:] = 0
+            return np.pad(m, ((0, 0), (far, far)))
+        far = 40
+        r = CLOSE / shrink
+        yy, xx = np.ogrid[-int(r) - 1:int(r) + 2, -int(r) - 1:int(r) + 2]
+        solid = ndimage.binary_closing(mirrored(solid[y0:y1 + 1], far), structure=yy * yy + xx * xx <= r * r)[far:-far, far:-far]
+
+        def soft(m, sigma):
+            im = Image.fromarray(m.astype(np.uint8) * 255)
+            m = np.asarray(im.resize((round(m.shape[1] * shrink), round(m.shape[0] * shrink)), Image.LANCZOS), dtype=float) / 255
+            return ndimage.gaussian_filter(mirrored(m, 24), sigma)[24:-24, 24:-24]
+        return soft(solid, SOFT_EDGE), soft(road[y0:y1 + 1], SOFT_ROAD), soft(sand[y0:y1 + 1], SOFT_ROAD), thick
+
+    def marks(solid, road, sand, y):
+        edge = spans(solid[y])
+        (rl, rr), (sl, sr) = longest(spans(road[y])), longest(spans(sand[y]))
+        found = np.array([edge[0][0], rl, sl, sr, rr, edge[-1][1]])
         if not (np.diff(found) > 0).all():
             sys.exit(f'a cut is not side, grass, road, grass, side: {found}')
         return found
 
+    def stub(road, sand, y, step):
+        """The road's own marks on the rows from a cut inward, for as long as it runs straight on."""
+        rows, was = [], None
+        for k in range(HOLD + FADE):
+            found = spans(road[y + k * step])
+            if was is not None:
+                found = [r for r in found if r[0] < was[1] and r[1] > was[0]]
+            if not found:
+                break
+            rl, rr = longest(found)
+            inside = [r for r in spans(sand[y + k * step]) if r[0] > rl and r[1] < rr]
+            if not inside or (rows and abs((rr - rl) - (rows[0][3] - rows[0][0])) > 0.2 * (rows[0][3] - rows[0][0])):
+                break
+            sl, sr = longest(inside)
+            rows.append([rl, sl, sr, rr])
+            was = (rl, rr)
+        return rows
+
     cuts = []
-    for piece, kind, palette in zip(pieces, kinds, palettes):
-        wide = (piece[:, :, 3] > 128).sum(axis=1)
-        full = np.nonzero(wide >= 0.9 * wide.max())[0]
-        y0 = int(full[0]) + IN
-        y1 = int(full[-1]) - IN if kind == 'strip' else piece.shape[0] - 1
-        cuts.append((y0, y1, marks(piece, y0, palette), marks(piece, y1, palette) if kind == 'strip' else None))
+    for piece, kind in zip(pieces, kinds):
+        solid, road, sand, thick = shapes(piece, kind)
+        last = solid.shape[0] - 1
+        cuts.append({'solid': solid, 'road': road, 'sand': sand, 'thick': thick,
+                     'top': marks(solid, road, sand, 0), 'bottom': marks(solid, road, sand, last) if kind == 'strip' else None})
+    thick = int(round(np.mean([c['thick'] for c in cuts])))
     # Every cut as a bottom cut (road at the left), measured from the meadow's left edge.
     seen = []
-    for (_, _, top, bottom), kind in zip(cuts, kinds):
+    for c, kind in zip(cuts, kinds):
         if kind == 'strip':
-            seen += [bottom - bottom[0], (top[-1] - top)[::-1]]
+            seen += [c['bottom'] - c['bottom'][0], (c['top'][-1] - c['top'])[::-1]]
         else:
-            seen.append(top - top[0])
+            seen.append(c['top'] - c['top'][0])
     low = np.mean(seen, axis=0)
-    low = low * width / low[-1]
-    edge = (low[1] + width - low[6]) / 2
-    low[1], low[6] = edge, width - edge
-    low = np.round(low)
+    low = np.round(low * width / low[-1])
     high = (width - low)[::-1]
-    out, known = [], []
+    across = int(width) + 2 * PAD
+    to = np.arange(across) + 0.5
     far = np.array([-5000.0, 5000.0])
-    for piece, kind, (y0, y1, top, bottom) in zip(pieces, kinds, cuts):
-        to = np.arange(int(width) + 2 * PAD, dtype=float)
-        ask_top, ask_bottom = (high, low) if kind == 'strip' else (low, low)
 
-        def source(ask, got):
-            # Where each new column comes from: the marks go to their places, the rest follows.
-            a = np.concatenate([[ask[0] + PAD + far[0]], ask + PAD, [ask[-1] + PAD + far[1]]])
-            g = np.concatenate([[got[0] + far[0]], got, [got[-1] + far[1]]])
-            return np.interp(to, a, g)
-        from_top = source(ask_top, top)
-        from_bottom = source(ask_bottom, bottom) if kind == 'strip' else from_top
-        cols = np.arange(piece.shape[1])
-        rows = []
-        for y in range(y0, y1 + 1):
-            t = (y - y0) / max(1, y1 - y0)
-            x = (1 - t) * from_top + t * from_bottom
-            rows.append(np.stack([np.interp(x, cols, piece[y, :, c], left=0, right=0) for c in range(4)], axis=1))
-        out.append(rows)
-        known.append({'cut': (MORE, MORE + y1 + 1 - y0), 'side': (PAD, PAD + width)})
-    # The one row every cut gets: as a bottom cut, and turned left to right for a top cut.
-    same = np.mean([row for rows, kind in zip(out, kinds)
-                    for row in ([rows[0][::-1], rows[-1]] if kind == 'strip' else [rows[0]])], axis=0)
-    for i, kind in enumerate(kinds):
-        rows = out[i]
-        first = same[::-1] if kind == 'strip' else same
-        rows = [first] * (MORE + SAME) + rows[SAME:]
+    def source(ask, got):
+        # Where each new column comes from: the marks go to their places, the rest follows.
+        a = np.concatenate([[ask[0] + PAD + far[0]], ask + PAD, [ask[-1] + PAD + far[1]]])
+        g = np.concatenate([[got[0] + far[0]], got, [got[-1] + far[1]]])
+        return np.interp(to, a, g)
+
+    def cross(ask):
+        """A cut's row, drawn from its marks: (meadow, road, sand)."""
+        x = np.arange(across) - PAD
+        return [(x >= ask[i]) & (x < ask[j]) for i, j in ((0, 5), (1, 4), (2, 3))]
+
+    def settled(ask):
+        """Where an outline crosses a cut, left to right: the meadow's, its band's, the road's, the sand's."""
+        return [float(PAD + v) for v in (ask[0], ask[0] + thick, ask[1], ask[2], ask[3], ask[4], ask[5] - thick, ask[5])]
+
+    def ease(u):
+        u = min(1.0, max(0.0, u))
+        return u * u * (3 - 2 * u)
+
+    out, known = [], []
+    for c, kind in zip(cuts, kinds):
+        solid, road, sand = c['solid'], c['road'], c['sand']
+        n = solid.shape[0]
+        ask_top, ask_bottom = (high, low) if kind == 'strip' else (low, low)
+        ends = [(c['top'], stub(road, sand, 0, 1))]
         if kind == 'strip':
-            rows = rows[:-SAME] + [same] * (MORE + SAME)
-        out[i] = np.clip(np.round(np.array(rows)), 0, 255).astype(np.uint8)
+            ends.append((c['bottom'], stub(road, sand, n - 1, -1)))
+
+        def got(end, k):
+            # The cut's marks, with the road's taken from this row itself while it is near the cut.
+            at, rows = ends[end]
+            hold = min(HOLD, len(rows) // 2)
+            w = 0.0 if k >= len(rows) else 1.0 if k < hold else 1 - ease((k - hold + 1) / (len(rows) - hold + 1))
+            if w == 0:
+                return at
+            mine = at.copy()
+            mine[1:5] = w * np.array(rows[k]) + (1 - w) * at[1:5]
+            return mine
+        cols = np.arange(solid.shape[1])
+        rows = [[], [], []]
+        for y in range(n):
+            x = source(ask_top, got(0, y))
+            if kind == 'strip':
+                # Each cut's own stretch holds for the rows next to it; in between, one fades into the other.
+                t = ease((y - (HOLD + FADE)) / max(1, n - 1 - 2 * (HOLD + FADE)))
+                x = (1 - t) * x + t * source(ask_bottom, got(1, n - 1 - y))
+            for i, m in enumerate((solid, road, sand)):
+                rows[i].append(np.interp(x - 0.5, cols, m[y], left=0, right=0) >= 0.5)
+        # The cut's row, drawn from its marks, and more of it past the cut. (And the meadow once
+        # more with its mirror image past the cut, for the band.)
+        mirror = rows[0]
+        for i, m in enumerate(cross(ask_top)):
+            if i == 0:
+                mirror = mirror[MORE:0:-1] + [m] + mirror[1:]
+            rows[i] = [m] * (MORE + 1) + rows[i][1:]
+        if kind == 'strip':
+            for i, m in enumerate(cross(ask_bottom)):
+                if i == 0:
+                    mirror = mirror[:-1] + [m] + mirror[-2:-MORE - 2:-1]
+                rows[i] = rows[i][:-1] + [m] * (MORE + 1)
+        solid, road, sand = (np.array(r) for r in rows)
+        road &= solid
+        sand &= road
+        band = solid & (ndimage.distance_transform_edt(np.array(mirror)) <= thick)
+        piece = np.zeros(solid.shape + (4,), dtype=np.uint8)
+        for name, on in (('grass', solid), ('grassdark', band), ('roaddark', road), ('road', sand)):
+            piece[on, :3] = refs[names.index(name)]
+            piece[on, 3] = 255
+        out.append(piece)
+        known.append({'cut': (MORE, MORE + n), 'side': (PAD, PAD + width),
+                      'marks': (settled(ask_top), settled(ask_bottom) if kind == 'strip' else None)})
     return out, known
+
+
+def settle(d, tx, ty, cuts, reach=1.5):
+    """Make a traced outline cross each cut exactly where the cut's marks say.
+
+    The tracer rounds a pixel outline into curves, and a curve that runs through a cut ends up a
+    part of a pixel to one side of where the pixels were: a different part on the slice across the
+    cut, which shows as a step where the two meet. So each curve is split where it crosses a cut,
+    and the new point is put on the mark it is nearest (its handles moved along with it). Outlines
+    that cross anywhere else (the parts tucked under another color) are left as they are.
+    `cuts` is [(row, [marks])] on the canvas; the path's own numbers are (tx, ty) off it.
+    """
+    if not cuts:
+        return d
+    subs, cmd, nums = [], None, []
+
+    def flush():
+        pts = [(nums[i], nums[i + 1]) for i in range(0, len(nums), 2)]
+        if cmd == 'M':
+            subs.append({'at': pts[0], 'segs': [[q] for q in pts[1:]], 'closed': False})
+        elif cmd == 'L':
+            subs[-1]['segs'] += [[q] for q in pts]
+        elif cmd == 'C':
+            subs[-1]['segs'] += [pts[i:i + 3] for i in range(0, len(pts), 3)]
+        elif cmd == 'Z':
+            subs[-1]['closed'] = True
+        elif cmd is not None:
+            sys.exit(f'unexpected path command {cmd}')
+    for tok in re.findall(r'[A-Za-z]|-?\d+(?:\.\d+)?', d):
+        if tok.isalpha():
+            flush()
+            cmd, nums = tok, []
+        else:
+            nums.append(float(tok))
+    flush()
+
+    def mix(a, b, t):
+        return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+    def split(c, t):
+        ab, bc, cd = mix(c[0], c[1], t), mix(c[1], c[2], t), mix(c[2], c[3], t)
+        abc, bcd = mix(ab, bc, t), mix(bc, cd, t)
+        return [c[0], ab, abc, mix(abc, bcd, t)], [None, bcd, cd, c[3]]
+
+    def height(c, t):
+        return split(c, t)[0][3][1]
+
+    for sub in subs:
+        segs = sub['segs']
+        if sub['closed'] and segs and segs[-1][-1] != sub['at']:
+            segs.append([sub['at']])
+        for row, wanted in cuts:
+            y = row - ty
+            here, done, k, start = sub['at'], [], 0, 0.0
+            while k < len(segs):
+                seg = segs[k]
+                c = [here, mix(here, seg[0], 1 / 3), mix(here, seg[0], 2 / 3), seg[0]] if len(seg) == 1 else [here] + list(seg)
+                ts = np.linspace(start, 1, 33)
+                hs = [height(c, t) - y for t in ts]
+                hit = next((i for i in range(32) if hs[i] * hs[i + 1] < 0), None)
+                if hit is None:
+                    done.append(seg)
+                    here, k, start = seg[-1], k + 1, 0.0
+                    continue
+                lo, hi = ts[hit], ts[hit + 1]
+                for _ in range(40):
+                    mid = (lo + hi) / 2
+                    if (height(c, mid) - y) * hs[hit] > 0:
+                        lo = mid
+                    else:
+                        hi = mid
+                first, rest = split(c, (lo + hi) / 2)
+                x = first[3][0] + tx
+                mark = min(wanted, key=lambda m: abs(m - x))
+                dx = mark - x if abs(mark - x) <= reach else 0.0
+                point = (first[3][0] + dx, y)
+                done.append([first[1], (first[2][0] + dx, first[2][1]), point])
+                segs[k] = [(rest[1][0] + dx, rest[1][1]), rest[2], rest[3]]
+                here, start = point, 0.03
+            sub['segs'] = segs = done
+
+    def f(v):
+        return f'{v:.4f}'.rstrip('0').rstrip('.')
+    text = []
+    for sub in subs:
+        text.append(f'M{f(sub["at"][0])} {f(sub["at"][1])}')
+        for seg in sub['segs']:
+            text.append(('L' if len(seg) == 1 else 'C') + ' '.join(f'{f(x)} {f(y)}' for x, y in seg))
+        if sub['closed']:
+            text.append('Z')
+    return ' '.join(text)
 
 
 def layers(canvas, names):
@@ -583,11 +804,20 @@ def bake(name, preview=None):
             Image.fromarray(canvas).save(Path(preview) / f'{name}-{key}-snapped.png')
         if rec.get('layers'):
             body = []
+            # Where the cuts and their marks are on the canvas: the piece sits in its middle, as it is.
+            cuts = []
+            if where and where.get('marks'):
+                if side != trace_side:
+                    sys.exit(f'{name}: the slices are made {side} pixels a side but traced at {trace_side}')
+                h, w = piece.shape[:2]
+                cuts = [((side - h) // 2 + row, [(side - w) // 2 + v for v in marks])
+                        for row, marks in zip(where['cut'], where['marks']) if marks]
             for color, on in layers(canvas, names):
                 one = np.zeros_like(canvas)
                 one[:] = BACK
                 one[on] = KEYS[0]
-                body += [(color, to_units(d, tx, ty, scale, rec.get('digits', 1))) for _, d, tx, ty in trace(one, [color])]
+                body += [(color, to_units(settle(d, tx, ty, cuts), tx, ty, scale, rec.get('digits', 1)))
+                         for _, d, tx, ty in trace(one, [color])]
         else:
             body = [(n, to_units(d, tx, ty, scale)) for n, d, tx, ty in trace(canvas, names)]
         ground = rec.get('ground')

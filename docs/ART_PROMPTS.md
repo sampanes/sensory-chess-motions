@@ -416,7 +416,13 @@ cannot be trusted to make edges that match (nobody has shown it can), so the pro
 a seam that is simple (grass, the two side outlines and a road going straight up, cut flat), and
 the bake makes it exact (`ribbon()` in `scripts/bake-art.py`): every cut is stretched a little from
 side to side until the meadow's edges, its outline, the road and its sand sit at the same places as
-on every other cut, the bottom cut with the road at the left and the top cut its mirror image. So
+on every other cut, the bottom cut with the road at the left and the top cut its mirror image. It
+also tidies what shows up close on a big screen: the thin slivers of sky where two bumps of the
+wavy side meet are closed into clean notches, the meadow's outline is drawn again as a band of one
+thickness, the road is held straight next to a cut, and after tracing each outline is moved onto
+its mark where it crosses a cut (`settle()`: the tracer's curves land a part of a pixel off, a
+different part on each slice). The game paints a chapter a color at a time, so that no color
+shows through along the soft edge a slice is clipped at. So
 any slice joins any other, turned left to right or upside down as needed (`lay()` in
 `src/ui/Trail.tsx`), and the road snakes up the screen. Fours and threes add up to any chapter
 length from six up (the shortest chapter has seven puzzles). The grass is bare on purpose: the same
@@ -527,7 +533,10 @@ crashes when given any setting, so the script runs it on its defaults (fine on a
   joins and called them ugly. Replaced the same day by sheet 13; the picture is not kept.
 - **13, the road strips (2026-12-22):** `art/sheets/13-strips.png` (transparent PNG), ChatGPT, first
   roll: wave, arch, three, cap, top to bottom. The cuts came back flat and the road straight at
-  each, as asked; the bake had only a pixel or two to straighten. Traced at twice the usual size
+  each, as asked; the bake had only a pixel or two to straighten. John, on a big screen, still saw
+  the joins at the caps (a hairline across the road, a step in its outline, ragged ticks on the
+  meadow's edge); the bake's tidying and settle() are the answer, checked on a sheet of every join
+  enlarged eight times. Traced at twice the usual size
   and written to two decimals (they are drawn across the whole screen, and a tenth of a unit is a
   visible step at a join), about 9 KB of path a strip. On the lab's home roads since this date,
   with the scenery of sheet 11 on their free grass.
