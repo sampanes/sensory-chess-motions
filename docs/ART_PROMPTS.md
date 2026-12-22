@@ -419,7 +419,9 @@ side to side until the meadow's edges, its outline, the road and its sand sit at
 on every other cut, the bottom cut with the road at the left and the top cut its mirror image. It
 also tidies what shows up close on a big screen: the thin slivers of sky where two bumps of the
 wavy side meet are closed into clean notches, the meadow's outline is drawn again as a band of one
-thickness, the road is held straight next to a cut, and after tracing each outline is moved onto
+thickness, and so is the road's (as drawn, every clearing is a whole ring, which leaves a line of
+outline across the road's mouth where it runs into one: the buttons cover the clearings but not
+that), the road is held straight next to a cut, and after tracing each outline is moved onto
 its mark where it crosses a cut (`settle()`: the tracer's curves land a part of a pixel off, a
 different part on each slice). The game paints a chapter a color at a time, so that no color
 shows through along the soft edge a slice is clipped at. So

@@ -406,6 +406,10 @@ def ribbon(pieces, kinds, palettes, wide):
       band follows the slice's mirror image, not the straight rows: the game lets two slices
       overlap by a hair, and a band running straight on would stand out of the other slice's
       notch there as a nub.
+    - The road's outline is drawn again the same way, as a band of one thickness along the edge
+      of the road and its clearings taken as one shape. As drawn, every clearing is a whole
+      ring, so a line of outline crosses the road's mouth where it runs into one, with a kink
+      in the road's own outline beside it; the game's buttons cover the clearings but not those.
 
     The shapes are kept soft (how much of each pixel they cover) until the end, so the stretching
     costs no sharpness. All of it is done at the size the pieces are traced at (they come out
@@ -419,7 +423,7 @@ def ribbon(pieces, kinds, palettes, wide):
     PAD, MORE, IN = 20, 8, 2
     HOLD, FADE = 8, 10        # rows next to a cut where the road is held straight, and eased back
     CLOSE = 1.8               # slivers of sky up to twice this wide are closed
-    SOFT_EDGE, SOFT_ROAD = 1.0, 0.5
+    SOFT_EDGE, SOFT_ROAD = 1.0, 0.8
     width = float(wide - 2 * PAD)
     shrink = width / np.mean([(p[:, :, 3] > 128).sum(axis=1).max() for p in pieces])
     names = list(palettes[0])
@@ -453,7 +457,7 @@ def ribbon(pieces, kinds, palettes, wide):
         return max(found, key=lambda r: r[1] - r[0])
 
     def shapes(piece, kind):
-        """A slice from cut to cut as three soft shapes, and how thick its meadow's outline is."""
+        """A slice from cut to cut as three soft shapes, and how thick its two outlines are."""
         piece = np.pad(piece, ((0, 0), (8, 8), (0, 0)))
         rgb = piece[:, :, :3].astype(int)
         solid = piece[:, :, 3] > 128
@@ -472,6 +476,8 @@ def ribbon(pieces, kinds, palettes, wide):
         if kind == 'strip':
             first[y1 - 40:] = False
         thick = (float(np.median(deep[first])) - 0.5) * shrink
+        # And the road's: how deep in the road its first pixels of sand lie.
+        lane = (float(np.median(ndimage.distance_transform_edt(road)[sand & ndimage.binary_dilation(road & ~sand)])) - 0.5) * shrink
 
         def mirrored(m, far):
             m = np.pad(m, ((far, far), (0, 0)), mode='symmetric')
@@ -482,12 +488,13 @@ def ribbon(pieces, kinds, palettes, wide):
         r = CLOSE / shrink
         yy, xx = np.ogrid[-int(r) - 1:int(r) + 2, -int(r) - 1:int(r) + 2]
         solid = ndimage.binary_closing(mirrored(solid[y0:y1 + 1], far), structure=yy * yy + xx * xx <= r * r)[far:-far, far:-far]
+        road = ndimage.binary_closing(mirrored(road[y0:y1 + 1], far), structure=yy * yy + xx * xx <= r * r)[far:-far, far:-far]
 
         def soft(m, sigma):
             im = Image.fromarray(m.astype(np.uint8) * 255)
             m = np.asarray(im.resize((round(m.shape[1] * shrink), round(m.shape[0] * shrink)), Image.LANCZOS), dtype=float) / 255
             return ndimage.gaussian_filter(mirrored(m, 24), sigma)[24:-24, 24:-24]
-        return soft(solid, SOFT_EDGE), soft(road[y0:y1 + 1], SOFT_ROAD), soft(sand[y0:y1 + 1], SOFT_ROAD), thick
+        return soft(solid, SOFT_EDGE), soft(road, SOFT_ROAD), soft(sand[y0:y1 + 1], SOFT_ROAD), thick, lane
 
     def marks(solid, road, sand, y):
         edge = spans(solid[y])
@@ -517,11 +524,12 @@ def ribbon(pieces, kinds, palettes, wide):
 
     cuts = []
     for piece, kind in zip(pieces, kinds):
-        solid, road, sand, thick = shapes(piece, kind)
+        solid, road, sand, thick, lane = shapes(piece, kind)
         last = solid.shape[0] - 1
-        cuts.append({'solid': solid, 'road': road, 'sand': sand, 'thick': thick,
+        cuts.append({'solid': solid, 'road': road, 'sand': sand, 'thick': thick, 'lane': lane,
                      'top': marks(solid, road, sand, 0), 'bottom': marks(solid, road, sand, last) if kind == 'strip' else None})
     thick = int(round(np.mean([c['thick'] for c in cuts])))
+    lane = int(round(np.mean([c['lane'] for c in cuts])))
     # Every cut as a bottom cut (road at the left), measured from the meadow's left edge.
     seen = []
     for c, kind in zip(cuts, kinds):
@@ -531,6 +539,7 @@ def ribbon(pieces, kinds, palettes, wide):
             seen.append(c['top'] - c['top'][0])
     low = np.mean(seen, axis=0)
     low = np.round(low * width / low[-1])
+    low[2], low[3] = low[1] + lane, low[4] - lane
     high = (width - low)[::-1]
     across = int(width) + 2 * PAD
     to = np.arange(across) + 0.5
@@ -548,8 +557,12 @@ def ribbon(pieces, kinds, palettes, wide):
         return [(x >= ask[i]) & (x < ask[j]) for i, j in ((0, 5), (1, 4), (2, 3))]
 
     def settled(ask):
-        """Where an outline crosses a cut, left to right: the meadow's, its band's, the road's, the sand's."""
-        return [float(PAD + v) for v in (ask[0], ask[0] + thick, ask[1], ask[2], ask[3], ask[4], ask[5] - thick, ask[5])]
+        """Where an outline crosses a cut, left to right: the meadow's, its band's, the road's, the sand's.
+
+        Each with whether it crosses straight up and down: the road does, the meadow's wavy side does not.
+        """
+        at = (ask[0], ask[0] + thick, ask[1], ask[2], ask[3], ask[4], ask[5] - thick, ask[5])
+        return [(float(PAD + v), 2 <= i <= 5) for i, v in enumerate(at)]
 
     def ease(u):
         u = min(1.0, max(0.0, u))
@@ -598,7 +611,7 @@ def ribbon(pieces, kinds, palettes, wide):
                 rows[i] = rows[i][:-1] + [m] * (MORE + 1)
         solid, road, sand = (np.array(r) for r in rows)
         road &= solid
-        sand &= road
+        sand = road & (ndimage.distance_transform_edt(road) > lane)
         band = solid & (ndimage.distance_transform_edt(np.array(mirror)) <= thick)
         piece = np.zeros(solid.shape + (4,), dtype=np.uint8)
         for name, on in (('grass', solid), ('grassdark', band), ('roaddark', road), ('road', sand)):
@@ -610,19 +623,28 @@ def ribbon(pieces, kinds, palettes, wide):
     return out, known
 
 
-def settle(d, tx, ty, cuts, reach=1.5):
+def settle(d, tx, ty, cuts, lanes=(), reach=1.5):
     """Make a traced outline cross each cut exactly where the cut's marks say.
 
     The tracer rounds a pixel outline into curves, and a curve that runs through a cut ends up a
     part of a pixel to one side of where the pixels were: a different part on the slice across the
     cut, which shows as a step where the two meet. So each curve is split where it crosses a cut,
-    and the new point is put on the mark it is nearest (its handles moved along with it). Outlines
-    that cross anywhere else (the parts tucked under another color) are left as they are.
-    `cuts` is [(row, [marks])] on the canvas; the path's own numbers are (tx, ty) off it.
+    and the new point is put on the mark it is nearest, its handles moved along with it; where
+    the mark says the outline crosses straight up and down (the road's), the handles are put
+    right above and below the point, so the two slices' curves leave the cut the same way and
+    make no corner there. Outlines that cross anywhere else (the parts tucked under another
+    color) are left as they are.
+    `cuts` is [(row, [(mark, straight)])] on the canvas; the path's own numbers are (tx, ty) off it.
+    `lanes` is [(cut's row, which way is in (1 down, -1 up), rows, [marks])]: for that many rows in
+    from the cut every point of an outline that is near one of the marks is put on it, which makes
+    the outline dead straight there (`cuts` must hold the lane's last row too, so the outline is
+    split there); over the next rows the move it took fades out, so no bend is left where the
+    lane ends.
     """
     if not cuts:
         return d
     subs, cmd, nums = [], None, []
+    EASE = 16
 
     def flush():
         pts = [(nums[i], nums[i + 1]) for i in range(0, len(nums), 2)]
@@ -659,6 +681,7 @@ def settle(d, tx, ty, cuts, reach=1.5):
         segs = sub['segs']
         if sub['closed'] and segs and segs[-1][-1] != sub['at']:
             segs.append([sub['at']])
+        moved = {}
         for row, wanted in cuts:
             y = row - ty
             here, done, k, start = sub['at'], [], 0, 0.0
@@ -681,13 +704,36 @@ def settle(d, tx, ty, cuts, reach=1.5):
                         hi = mid
                 first, rest = split(c, (lo + hi) / 2)
                 x = first[3][0] + tx
-                mark = min(wanted, key=lambda m: abs(m - x))
-                dx = mark - x if abs(mark - x) <= reach else 0.0
+                mark, straight = min(wanted, key=lambda m: abs(m[0] - x))
+                near = abs(mark - x) <= reach
+                dx = mark - x if near else 0.0
                 point = (first[3][0] + dx, y)
-                done.append([first[1], (first[2][0] + dx, first[2][1]), point])
-                segs[k] = [(rest[1][0] + dx, rest[1][1]), rest[2], rest[3]]
+                before, after = (first[2][0] + dx, first[2][1]), (rest[1][0] + dx, rest[1][1])
+                if near and straight:
+                    before, after = (point[0], before[1]), (point[0], after[1])
+                    moved[(row, mark)] = dx
+                done.append([first[1], before, point])
+                segs[k] = [after, rest[2], rest[3]]
                 here, start = point, 0.03
             sub['segs'] = segs = done
+
+        def lined(q):
+            for row, inward, rows, wanted in lanes:
+                deep = (q[1] + ty - row) * inward
+                if -2 <= deep <= rows:
+                    mark = min(wanted, key=lambda m: abs(m - q[0] - tx))
+                    if abs(mark - q[0] - tx) <= reach:
+                        return (mark - tx, q[1])
+                elif rows < deep < rows + EASE:
+                    # Past the lane: as much of the move at the lane's end as is left this far in.
+                    for mark in wanted:
+                        dx = moved.get((row + inward * rows, mark))
+                        if dx is not None and abs(mark - dx - q[0] - tx) <= reach:
+                            u = (deep - rows) / EASE
+                            return (q[0] + dx * (1 - u * u * (3 - 2 * u)), q[1])
+            return q
+        sub['at'] = lined(sub['at'])
+        sub['segs'] = [[lined(q) for q in seg] for seg in sub['segs']]
 
     def f(v):
         return f'{v:.4f}'.rstrip('0').rstrip('.')
@@ -805,18 +851,24 @@ def bake(name, preview=None):
         if rec.get('layers'):
             body = []
             # Where the cuts and their marks are on the canvas: the piece sits in its middle, as it is.
-            cuts = []
+            cuts, lanes = [], []
             if where and where.get('marks'):
                 if side != trace_side:
                     sys.exit(f'{name}: the slices are made {side} pixels a side but traced at {trace_side}')
                 h, w = piece.shape[:2]
-                cuts = [((side - h) // 2 + row, [(side - w) // 2 + v for v in marks])
+                cuts = [((side - h) // 2 + row, [((side - w) // 2 + v, straight) for v, straight in marks])
                         for row, marks in zip(where['cut'], where['marks']) if marks]
+                # The road is on its marks for some rows in from a cut too (ribbon() held it straight
+                # there), and the tracer leans its outline across those rows just the same: so the
+                # road's outlines are put on their marks a second time, a few rows in, which makes
+                # them dead straight in between.
+                lanes = [(row, 1 if i == 0 else -1, 6, [m for m, straight in marks if straight]) for i, (row, marks) in enumerate(cuts)]
+                cuts += [(row + (6 if i == 0 else -6), [m for m in marks if m[1]]) for i, (row, marks) in enumerate(list(cuts))]
             for color, on in layers(canvas, names):
                 one = np.zeros_like(canvas)
                 one[:] = BACK
                 one[on] = KEYS[0]
-                body += [(color, to_units(settle(d, tx, ty, cuts), tx, ty, scale, rec.get('digits', 1)))
+                body += [(color, to_units(settle(d, tx, ty, cuts, lanes), tx, ty, scale, rec.get('digits', 1)))
                          for _, d, tx, ty in trace(one, [color])]
         else:
             body = [(n, to_units(d, tx, ty, scale)) for n, d, tx, ty in trace(canvas, names)]
