@@ -21,6 +21,7 @@
 //   #/lab/help2     the helpers in two moves: the slime's side answers in between (#/lab/help2/3 = puzzle 3, also with /real)
 //   #/lab/boss      a slime boss for each friend world (#/lab/boss/5 = the knight's)
 //   #/lab/count     count the hops: treat puzzles with a hop budget, for a bigger kid (#/lab/count/3 = puzzle 3)
+//   #/lab/home      a home screen of four doors and today's puzzle; each door is a road (Trail.tsx: #/lab/road/slime, #/lab/road/slime/27, #/lab/today)
 
 import { useEffect, useMemo, useState } from 'react';
 import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
@@ -41,6 +42,7 @@ import {
   LabBossScreen, LabCatchScreen, LabChaseScreen, LabCountScreen, LabHelp2Screen, LabHelpScreen, LabScreen, LabSetupScreen, LabSlimeScreen,
 } from './LabScreen.tsx';
 import { TiptoeScreen } from './TiptoeScreen.tsx';
+import { LabHome, RoadScreen, roadLength, TrailPlay, type DoorId } from './Trail.tsx';
 import { TiptoeWorld } from './TiptoeWorld.tsx';
 import { MeetFriend } from './MeetFriend.tsx';
 import { PlayScreen } from './PlayScreen.tsx';
@@ -61,7 +63,10 @@ type Route =
   | { screen: 'play'; wi: number; li: number }
   | { screen: 'bedtime' }
   | { screen: 'bed'; li: number }
-  | { screen: 'today' }
+  | { screen: 'today'; lab?: boolean }
+  | { screen: 'labHome' }
+  | { screen: 'trailRoad'; door: DoorId }
+  | { screen: 'trailPlay'; door: DoorId; index: number }
   | { screen: 'sneakWorld'; mode: SneakMode }
   | { screen: 'sneak'; mode: SneakMode; li: number }
   | { screen: 'setupWorld' }
@@ -91,6 +96,14 @@ function parseHash(raw: string): Route {
   const hash = tidyHash(raw);
   if (hash === '#/today') return { screen: 'today' };
   if (hash === '#/friends') return { screen: 'friends' };
+  if (hash === '#/lab/today') return { screen: 'today', lab: true };
+  const trail = /^#\/lab\/(?:home|road(?:\/(friends|hops|slime|real)(?:\/(\d+))?)?)$/.exec(hash);
+  if (trail) {
+    const door = trail[1] as DoorId | undefined;
+    if (!door) return { screen: 'labHome' };
+    const index = trail[2] ? Number(trail[2]) - 1 : -1;
+    return index >= 0 && index < roadLength(door) ? { screen: 'trailPlay', door, index } : { screen: 'trailRoad', door };
+  }
   const sneak = /^#\/(tiptoe|pawn)(?:\/(\d+))?$/.exec(hash);
   if (sneak) {
     const mode = SNEAK_MODES[sneak[1] as 'tiptoe' | 'pawn'];
@@ -274,6 +287,19 @@ export function App() {
     );
   }
 
+  if (route.screen === 'labHome') {
+    return (
+      <>
+        <LabHome progress={progress} onGrownUps={() => setGrownUps(true)} />
+        {grownUps && <GrownUps progress={progress} update={update} onClose={() => setGrownUps(false)} />}
+      </>
+    );
+  }
+
+  if (route.screen === 'trailRoad') return <RoadScreen key={route.door} door={route.door} progress={progress} />;
+
+  if (route.screen === 'trailPlay') return <TrailPlay door={route.door} index={route.index} progress={progress} update={update} />;
+
   if (route.screen === 'lab') {
     return <LabScreen li={route.li} variant={route.variant} go={(li, v) => go(`#/lab/${li + 1}/${v}`, true)} />;
   }
@@ -337,7 +363,7 @@ export function App() {
   }
 
   if (route.screen === 'today') {
-    return <TodayLevel progress={progress.done} onDone={(id, own) => update((p) => markFinished(p, id, own))} />;
+    return <TodayLevel home={route.lab ? '#/lab/home' : '#/'} progress={progress.done} onDone={(id, own) => update((p) => markFinished(p, id, own))} />;
   }
 
   if (route.screen === 'world' || route.screen === 'play') {
@@ -422,7 +448,7 @@ function Level({ wi, li, progress, lesson, onDone }: { wi: number; li: number; p
   );
 }
 
-function TodayLevel({ progress, onDone }: { progress: readonly string[]; onDone: (id: string, own: boolean) => void }) {
+function TodayLevel({ home, progress, onDone }: { home: string; progress: readonly string[]; onDone: (id: string, own: boolean) => void }) {
   const t = useMemo(() => today(), []);
   const puzzle = useMemo(() => mustParse(t.grid), [t]);
   return (
@@ -433,8 +459,8 @@ function TodayLevel({ progress, onDone }: { progress: readonly string[]; onDone:
       look={t.look}
       dots={<SunIcon filled={progress.includes(t.id)} className="dot-star current" />}
       onWin={(own) => onDone(t.id, own)}
-      onNext={() => go('#/', true)}
-      onHome={() => go('#/')}
+      onNext={() => go(home, true)}
+      onHome={() => go(home)}
     />
   );
 }

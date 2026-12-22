@@ -74,7 +74,7 @@ const HELP_VARIANTS: { id: HelpVariant; label: string }[] = [
   { id: 'real', label: 'real' },
 ];
 /** The sky behind the wooden board. */
-const REAL_SKY = '#efe4d3';
+export const REAL_SKY = '#efe4d3';
 const CHASE_VARIANTS: { id: ChaseVariant; label: string }[] = [
   { id: 'split', label: 'split' },
   { id: 'plain', label: 'plain' },
@@ -95,7 +95,7 @@ export const LAB_HELP_LEVELS = HELP_LEVELS;
 export const LAB_HELP2_LEVELS = HELP2_LEVELS;
 export const LAB_COUNT_LEVELS = HOPCOUNT_LEVELS;
 
-const COUNT_TREATS: readonly TreatKind[] = ['star', 'cupcake', 'apple', 'candy', 'cookie', 'berry', 'carrot'];
+export const COUNT_TREATS: readonly TreatKind[] = ['star', 'cupcake', 'apple', 'candy', 'cookie', 'berry', 'carrot'];
 
 const home = () => window.location.assign(window.location.pathname);
 

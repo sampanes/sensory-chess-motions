@@ -417,7 +417,30 @@ per board and team covers every way of standing on it). John played these (2026-
    in three moves, which should be kept to three lines in all so the crossroads still covers them.
    Both labs
    were played through in this look in headless Chrome. Not built: the plain look with no eyes
-   and no lines of magic (the actual chess book). Waiting on John's verdict.
+   and no lines of magic (the actual chess book). John played every rung by 2026-12-21 and liked
+   them all (helpers 2 "went smooth", both real looks "great").
+
+**Getting the ladder to the kids: a home screen that stays small** (`#/lab/home`, prototype built
+2026-12-22, `src/ui/Trail.tsx`). None of the ladder can be found from the home screen, and John's
+worry is that the home screen only gets muddier as modes are added (seven bubbles and 87 star
+outlines today, already scrolling on a phone). The rule being tried: nothing new ever gets its own
+home bubble. Home is four doors, two by two, with today's puzzle centered under them (John's
+layout), and every mode is a stretch of road behind a door:
+
+- **Friends** (133 puzzles): the seven friend worlds.
+- **Tricky hops** (66): pawn walk, tiptoe, count the hops.
+- **Slime** (65): bedtime, the bosses, catch, helpers, helpers 2.
+- **Real board** (31): set up the board, then both helper sets in the real look. Three-move
+  puzzles and the plain look would go here.
+
+A road runs bottom to top, a clearing per puzzle, a patch of meadow per chapter under that
+chapter's sky. A flag stands on each finished clearing and the first unfinished one throbs (the
+marks of the crossroads and road signs); the door opens scrolled to it. No stars on home: the
+white rim of a door fills with gold as its road is walked. Everything is open, no locks, and the
+lab's own modes are saved as finished from here (the real look under the level id plus `-real`).
+The road is drawn by code as a stand-in. The real home screen is untouched. Waiting on John's
+verdict; open questions are locks, one shared set of progress for several kids, and what happens
+to the puzzle pictures the old pickers showed.
 
 Considered, not built: a sticker book (John 2026-11-24: worried that churn and saved progress being
 lost, or stickers a kid does not remember earning after a month away, would confuse more than help).

@@ -228,7 +228,7 @@ function TiptoeBubble({ done, onOpen }: { done: number; onOpen: () => void }) {
 }
 
 /** Today's puzzle: always open, a new one every day. */
-function TodayBubble({ progress, onOpen }: { progress: Progress; onOpen: () => void }) {
+export function TodayBubble({ progress, onOpen }: { progress: Progress; onOpen: () => void }) {
   // Made after the first paint: building a puzzle can take a moment on a slow tablet.
   const [t, setT] = useState<Today | null>(null);
   useEffect(() => {
@@ -276,7 +276,7 @@ function BedtimeBubble({ done, onOpen }: { done: number; onOpen: () => void }) {
 }
 
 /** Grown-ups only: hold for two seconds. Toddler taps don't get in. */
-function HoldButton({ onHeld }: { onHeld: () => void }) {
+export function HoldButton({ onHeld }: { onHeld: () => void }) {
   const timer = useRef<number | null>(null);
   const [holding, setHolding] = useState(false);
   const stop = () => {

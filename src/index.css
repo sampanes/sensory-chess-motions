@@ -1417,3 +1417,38 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
 .fork-end.done { animation: fork-done 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) both; }
 @keyframes fork-now { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.28); } }
 @keyframes fork-done { from { transform: scale(0.4); } to { transform: scale(1); } }
+
+/* ==== The lab's home prototype (#/lab/home) and its roads (Trail.tsx) ===== */
+/* Home: four doors, two by two, and today's puzzle centered under them. */
+.trail-grid { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; justify-items: center; }
+.trail-today { grid-column: 1 / -1; }
+.trail-grid .world-bubble { width: clamp(104px, min(40vw, 22vh), 210px); }
+[data-screen='big'] .trail-grid .world-bubble { width: clamp(150px, min(30vw, 23vh), 300px); }
+@media (max-height: 620px) { .trail-grid { padding: 12px 18px 70px; gap: 12px 16px; } }
+/* A phone on its side: all five in one row. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .trail-grid { grid-template-columns: repeat(5, auto); align-items: start; padding-bottom: 28px; }
+  .trail-grid .world-bubble, [data-screen='big'] .trail-grid .world-bubble { width: min(16vw, 46vh); }
+  .trail-today { grid-column: auto; }
+}
+/* The real board's door: a corner of the wooden board. */
+.bubble.trail-wood { background: repeating-conic-gradient(#b58863 0 25%, #f0d9b5 0 50%) 0 0 / 50% 50%; }
+.trail-door-pic { position: relative; width: 100%; }
+.trail-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; overflow: visible; transition: scale 0.12s; }
+.trail-ring circle { fill: none; stroke: #fbbf24; stroke-width: 3.6; stroke-linecap: round; }
+.trail-door:active .trail-ring { scale: 0.94; }
+/* A road: chapters stacked bottom to top, each a patch of meadow under its own sky. */
+.screen.trail { background: #b9e495; }
+.trail-top { position: sticky; top: 0; z-index: 5; padding-bottom: 8px; background: rgba(185, 228, 149, 0.94); box-shadow: 0 3px 0 rgba(95, 154, 56, 0.5); }
+.trail-road { display: flex; flex-direction: column-reverse; }
+.trail-chapter { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 14px 22px; }
+.trail-patch { width: 100%; max-width: 470px; padding: 8px; background: #b9e495; border: 5px solid #5f9a38; border-radius: 30px; }
+[data-screen='big'] .trail-patch { max-width: 680px; }
+.trail-map { position: relative; width: 100%; }
+.trail-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.trail-stop { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; }
+.trail-stop:active { background: rgba(255, 255, 255, 0.45); }
+.trail-sign { position: relative; width: 84px; }
+[data-screen='big'] .trail-sign { width: 120px; }
+.trail-sign .bubble { border-width: 4px; }
+.trail-sign-star { position: absolute; right: -16px; top: -10px; width: 36px; height: 36px; }
