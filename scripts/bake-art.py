@@ -1,6 +1,6 @@
 """Bake an art sheet into small SVG paths for the game.
 
-usage: python scripts/bake-art.py [friends|treats|rocks|slime|crossroads|road|meadow|all]   write the TS file(s)
+usage: python scripts/bake-art.py [friends|treats|rocks|slime|crossroads|road|meadow|strips|all]   write the TS file(s)
        python scripts/bake-art.py [which] --check    fail if a file is stale or over budget
        python scripts/bake-art.py [which] --preview DIR   also write each snapped piece as a PNG
 A sheet that is not in art/sheets/ yet is skipped with a note (its prompt is in
@@ -15,7 +15,7 @@ Steps, per piece:
   4. trace with vtracer and keep each path with its role (friends: the game paints them) or its
      palette color (treats and rocks: drawn as they are).
 
-Needs: pip install vtracer pillow numpy
+Needs: pip install vtracer pillow numpy (and scipy, for the strips)
 """
 
 import argparse
@@ -200,6 +200,54 @@ RECIPES = {
             '',
         ],
     },
+    'strips': {
+        'sheet': '12-strips.png',
+        'out': 'src/ui/stripArt.ts',
+        'layout': 'center',
+        'roles': False,
+        'budget': 13000,
+        'side': 600,  # drawn across the whole screen, so traced finer than the small pieces
+        'clean': True,  # the sheet has specks between the strips
+        'ground': 'grassdark',
+        'base': 'grassdark',  # the whole island, under everything: in its outline's green
+        'stops': {'wave': 4, 'arch': 4, 'three': 3},
+        'palette': {
+            # top to bottom on the sheet; the colors of the crossroads and the road
+            'wave': {'grass': '#b9e495', 'grassdark': '#5f9a38', 'road': '#efc07f', 'roaddark': '#8c3c02'},
+            'arch': {'grass': '#b9e495', 'grassdark': '#5f9a38', 'road': '#efc07f', 'roaddark': '#8c3c02'},
+            'three': {'grass': '#b9e495', 'grassdark': '#5f9a38', 'road': '#efc07f', 'roaddark': '#8c3c02'},
+        },
+        'open': 'export const STRIP_PATHS: Record<StripKind, readonly (readonly [string, string])[]> = {',
+        'head': [
+            '// The strips a road of the lab\'s home is stacked from: a low island of meadow with a winding',
+            "// stretch of road through four clearings (wave, arch) or three. The road comes in across the",
+            "// bottom edge at the left and leaves across the top edge at the right. John's art",
+            '// (docs/ART_PROMPTS.md, sheet 12). Each is a stack of [color, path] pairs, bottom first, in a',
+            '// shared 0..100 box. STRIP_TAGS is what the bake found on each one, in the same box.',
+            '',
+            "export type StripKind = 'wave' | 'arch' | 'three';",
+            '',
+            'export interface StripTag {',
+            '  /** The part of the 0..100 box the island fills: left, top, width, height. */',
+            '  box: readonly [number, number, number, number];',
+            '  /** The middle of each clearing, in walking order (left to right). */',
+            '  stops: readonly (readonly [number, number])[];',
+            '  /** How big a clearing is: its radius, outline and all. */',
+            '  r: number;',
+            '  /** How wide the road is between clearings: outline and all, and the sand alone. */',
+            '  road: readonly [number, number];',
+            '  /** Where the road crosses the bottom edge, and the top edge (just inside the outline). */',
+            '  enter: readonly [number, number];',
+            '  leave: readonly [number, number];',
+            '  /** The middle of the road a little further in from each of those. */',
+            '  enterIn: readonly [number, number];',
+            '  leaveIn: readonly [number, number];',
+            '  /** Free grass, biggest first: the middle and radius of a round spot nothing is on. */',
+            '  grass: readonly (readonly [number, number, number])[];',
+            '}',
+            '',
+        ],
+    },
 }
 MIRROR: set = set()  # the friends sheet's knight already faces left, like the game's
 
@@ -230,9 +278,16 @@ def runs(v, least):
     return out
 
 
-def cut(sheet, count):
+def cut(sheet, count, clean=False):
     a = np.array(sheet.convert('RGBA'))
     solid = a[:, :, 3] > 128
+    if clean:
+        # Drop the specks a generator leaves between the pieces.
+        from scipy import ndimage
+        blobs, n = ndimage.label(solid)
+        small = np.nonzero(ndimage.sum(solid, blobs, range(1, n + 1)) < solid.size / 500)[0] + 1
+        a[np.isin(blobs, small)] = 0
+        solid = a[:, :, 3] > 128
     pieces = []
     for y0, y1 in runs(solid.any(axis=1), 40):
         for x0, x1 in runs(solid[y0:y1].any(axis=0), 40):
@@ -259,14 +314,14 @@ def snap(piece, palette):
     return out
 
 
-def place(piece, side, mirror, layout):
-    """The raw piece on the shared canvas, shrunk smoothly to TRACE_SIDE (then snapped)."""
+def place(piece, side, mirror, layout, trace_side=TRACE_SIDE):
+    """The raw piece on the shared canvas, shrunk smoothly to the size it is traced at (then snapped)."""
     h, w = piece.shape[:2]
     canvas = np.zeros((side, side, 4), dtype=np.uint8)
     top = round(BASE * side) - h if layout == 'stand' else (side - h) // 2
     left = (side - w) // 2
     canvas[top:top + h, left:left + w] = piece[:, ::-1] if mirror else piece
-    return np.array(Image.fromarray(canvas).resize((TRACE_SIDE, TRACE_SIDE), Image.LANCZOS))
+    return np.array(Image.fromarray(canvas).resize((trace_side, trace_side), Image.LANCZOS))
 
 
 def trace(canvas, names):
@@ -326,6 +381,70 @@ def to_units(d, tx, ty, scale):
     return text.replace(' -', '-')
 
 
+def tags(canvas, names, stops, scale):
+    """What the game needs to know about a strip: its clearings, the two road ends, the free grass."""
+    from scipy import ndimage
+
+    def mask(*which):
+        return np.any([(canvas == KEYS[names.index(n)]).all(axis=2) for n in which], axis=0)
+
+    def u(v):
+        return round(float(v) * scale, 1)
+
+    road = mask('road', 'roaddark')
+    solid = ~(canvas == BACK).all(axis=2)
+    ys, xs = np.nonzero(solid)
+    box = [u(xs.min()), u(ys.min()), u(xs.max() + 1 - xs.min()), u(ys.max() + 1 - ys.min())]
+    # A clearing is where the road is widest.
+    deep = ndimage.distance_transform_edt(road)
+    # Its middle is the middle of its sand, taken well inside so the roads running into it do not pull it.
+    sand_deep = ndimage.distance_transform_edt(mask('road'))
+    blobs, n = ndimage.label(sand_deep > 0.5 * sand_deep.max())
+    if n != stops:
+        sys.exit(f'expected {stops} clearings on a strip, found {n}')
+    spots = sorted((x, y) for y, x in ndimage.center_of_mass(blobs > 0, blobs, range(1, n + 1)))
+    r = float(np.mean(ndimage.maximum(deep, blobs, range(1, n + 1))))
+    # How wide the road is between clearings, outline and all, and the sand alone: twice the
+    # usual depth along its middle line.
+    def width(m):
+        d = ndimage.distance_transform_edt(m)
+        ridge = m & (d == ndimage.maximum_filter(d, 5)) & (deep < 0.45 * deep.max()) & (d > 0.15 * deep.max())
+        return 2 * float(np.median(d[ridge]))
+    wide, sand = width(road), width(mask('road'))
+    # The island's outline runs across the road where it comes in and where it leaves, so the
+    # road is near the outside only there: once at the bottom, once at the top.
+    inside = ndimage.distance_transform_edt(solid)
+    cuts, n = ndimage.label(road & (inside <= 0.024 * canvas.shape[0]))
+    sizes = ndimage.sum(cuts > 0, cuts, range(1, n + 1))
+    ends = [e for _, e in sorted(zip(sizes, ndimage.center_of_mass(cuts > 0, cuts, range(1, n + 1))), reverse=True)[:2]]
+    if len(ends) != 2:
+        sys.exit('a strip must have two road ends')
+    (ey, ex), (ly, lx) = sorted(ends, reverse=True)
+    if not ex < lx:
+        sys.exit('a strip must have the road in at the bottom left and out at the top right')
+
+    def further(y, x):
+        # The middle of the road a little way in from that end: which way the road runs there.
+        yy, xx = np.ogrid[:road.shape[0], :road.shape[1]]
+        near = road & (np.hypot(yy - y, xx - x) * scale < 9) & (inside * scale > 4.5) & (inside * scale < 6.5)
+        cy, cx = ndimage.center_of_mass(near)
+        return [u(cx), u(cy)]
+    # Free grass: the roomiest round spots, each clear of the ones already taken.
+    room = ndimage.distance_transform_edt(mask('grass'))
+    grass = []
+    while len(grass) < 12:
+        y, x = np.unravel_index(room.argmax(), room.shape)
+        rad = room[y, x]
+        if rad * scale < 4:
+            break
+        grass.append([u(x), u(y), u(rad)])
+        yy, xx = np.ogrid[:room.shape[0], :room.shape[1]]
+        room = np.minimum(room, np.maximum(np.hypot(yy - y, xx - x) - rad * 1.15, 0))
+    return ('{ box: %s, stops: %s, r: %s, road: %s,\n    enter: %s, enterIn: %s, leave: %s, leaveIn: %s,\n    grass: %s }'
+            % (box, [[u(x), u(y)] for x, y in spots], u(r), [u(wide), u(sand)],
+               [u(ex), u(ey)], further(ey, ex), [u(lx), u(ly)], further(ly, lx), grass))
+
+
 def bake(name, preview=None):
     """The TS text for one recipe and the path size per piece; (None, {}) when the sheet is missing."""
     rec = RECIPES[name]
@@ -333,24 +452,28 @@ def bake(name, preview=None):
     if not sheet.exists():
         return None, {}
     order = list(rec['palette'])
-    pieces = cut(Image.open(sheet), len(order))
+    pieces = cut(Image.open(sheet), len(order), rec.get('clean', False))
     if rec['layout'] == 'stand':
         side = round(max(p.shape[0] for p in pieces) / TALL)
     else:
         side = round(max(max(p.shape[:2]) for p in pieces) / FIT)
-    scale = 100 / TRACE_SIDE
+    trace_side = rec.get('side', TRACE_SIDE)
+    scale = 100 / trace_side
     lines = [f'// GENERATED by scripts/bake-art.py {name} from art/sheets/{rec["sheet"]}. Do not edit.',
              *rec['head'], rec['open']]
     sizes = {}
     boxes = []
+    found = []
     for key, piece in zip(order, pieces):
         palette = rec['palette'][key]
         names = list(palette)
-        placed = place(piece, side, name == 'friends' and key in MIRROR, rec['layout'])
+        placed = place(piece, side, name == 'friends' and key in MIRROR, rec['layout'], trace_side)
         canvas = snap(placed, palette)
         ys, xs = np.nonzero(placed[:, :, 3] > 128)
         box = [round(float(v) * scale, 1) for v in (xs.min(), ys.min(), xs.max() + 1 - xs.min(), ys.max() + 1 - ys.min())]
         boxes.append(f'  {key}: {box},')
+        if rec.get('stops'):
+            found.append(f'  {key}: {tags(canvas, names, rec["stops"][key], scale)},')
         if preview:
             Image.fromarray(canvas).save(Path(preview) / f'{name}-{key}-snapped.png')
         body = [(n, to_units(d, tx, ty, scale)) for n, d, tx, ty in trace(canvas, names)]
@@ -359,6 +482,18 @@ def bake(name, preview=None):
             edge = next(d for n, d in body if n == ground)
             outer = re.findall(r'M[^M]*', edge)[0]
             body[0] = (body[0][0], outer if outer.endswith('z') else outer + 'z')
+        if rec.get('base') and body:
+            # The tracer's first shape is the whole piece, in the road's outline color: the road's
+            # outline is that shape showing through, and so is a brown hairline around the island.
+            # So the whole piece goes green, and the road gets its outline back as a shape of its
+            # own (the road, outline and all, traced alone) under the sand.
+            body[0] = (rec['base'], body[0][1])
+            whole = np.zeros_like(canvas)
+            whole[:] = BACK
+            whole[np.any([(canvas == KEYS[names.index(n)]).all(axis=2) for n in ('road', 'roaddark')], axis=0)] = KEYS[0]
+            under = [('roaddark', to_units(d, tx, ty, scale)) for _, d, tx, ty in trace(whole, ['roaddark'])]
+            at = next(i for i, (n, _) in enumerate(body) if n == 'road')
+            body[at:at] = under
         sizes[key] = sum(len(d) for _, d in body)
         lines.append(f'  {key}: [')
         for n, d in body:
@@ -367,6 +502,8 @@ def bake(name, preview=None):
     lines.append('};')
     if rec.get('box'):
         lines += ['', rec['box'], *boxes, '};']
+    if found:
+        lines += ['', 'export const STRIP_TAGS: Record<StripKind, StripTag> = {', *found, '};']
     return '\n'.join(lines) + '\n', sizes
 
 

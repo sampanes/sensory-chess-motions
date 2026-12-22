@@ -372,7 +372,7 @@ it; nothing touches anything else. Transparent background (or plain white). Wide
 
 ---
 
-## 12. The road strips (the lab's home roads; not rolled yet)
+## 12. The road strips (the lab's home roads, `#/lab/home`)
 
 John (2026-12-22) does not want a road that looks put together from circles and lines by code: the
 map itself should be drawn, in pieces the game can stack. So a road is a pile of drawn strips of
@@ -381,9 +381,12 @@ bottom edge near the left end and leaves across its top edge near the right end.
 is flipped left to right, so the road snakes up the screen. Fours and threes add up to any chapter
 length from six up (the shortest chapter has seven puzzles). The grass is left bare on purpose: the
 same strip comes around many times, and the stickers of sheet 11, set on the free grass in
-different spots each time, keep two copies from looking alike. The bake is to find the clearings,
-the two road ends and the free grass of each strip, so nothing is placed by hand. Attach the road
-sheet. Save as `art/sheets/12-strips.png`.
+different spots each time, keep two copies from looking alike. Attach the road sheet. Save as
+`art/sheets/12-strips.png` and bake it (`python scripts/bake-art.py strips`, which needs scipy).
+Nothing is placed by hand: the bake finds each strip's clearings, the two ends of its road and
+its free grass (`STRIP_TAGS` in `src/ui/stripArt.ts`), and fails if a strip has the wrong number
+of clearings or its road does not run in at the bottom left and out at the top right. `Patch` in
+`src/ui/Trail.tsx` stacks the strips from those.
 
 ```
 Same style as the attached picture, made to be stacked into one long winding road. Three items, one
@@ -470,3 +473,8 @@ crashes when given any setting, so the script runs it on its defaults (fine on a
   first roll, in prompt order. Colors in the recipe are sampled from the sheet. The flag is in the
   game since this date (the lab's home roads, and the crossroads and road signs of helpers 2); the
   nine bits of scenery wait for the road strips (sheet 12).
+- **12, the road strips (2026-12-22):** `art/sheets/12-strips.png` (transparent PNG), ChatGPT, first
+  roll: wave, arch, three, top to bottom. The island's outline runs across the road at both ends,
+  so the game lays a short stretch of road over each join. Traced at twice the usual size (they are
+  drawn across the whole screen), about 10 KB of path each. On the lab's home roads since this date,
+  with the scenery of sheet 11 on their free grass.
