@@ -340,6 +340,78 @@ it; nothing touches anything else. Transparent background (or plain white). Wide
 
 ---
 
+## 11. The meadow stickers (the lab's home roads, `#/lab/home`)
+
+The flag that stands on a finished clearing (on a road of the lab's home, and on the crossroads and
+road signs), and nine bits of scenery to set on the grass of a road. Loose stickers with nothing
+under them, so the game can put them where there is room. Attach the road sheet so they match. Save
+as `art/sheets/11-meadow.png` and bake it (`python scripts/bake-art.py meadow`); the baked file also
+lists the box each sticker really fills (`MEADOW_BOX`), which `MeadowBit` (`src/ui/Meadow.tsx`)
+uses to center and size it.
+
+```
+Same style as the attached picture, made as loose stickers to scatter on that same meadow. Ten
+separate small items for a toddler's game, each drawn alone with NOTHING under it: no grass patch,
+no ground, no road, no shadow.
+1: a small triangular red flag on a short chunky green pole, standing straight up. 2: a pink flower
+seen from above (#ffa4a9, yellow center), exactly like the attached ones. 3: the same flower in sky
+blue with a yellow center. 4: a round green bush, exactly like the attached one. 5: a little red
+mushroom with white dots, exactly like the attached one. 6: a tuft of grass, three chunky rounded
+blades, darker green than the meadow. 7: a little pile of three round gray pebbles. 8: a small
+round tree, a green ball on a short brown trunk. 9: a tiny blue pond, a rounded puddle shape with
+one green lily pad. 10: a short tree stump with one ring on top.
+All ten are about the same size and drawn the same way, so they read as one set with the attached
+picture. No faces, no characters, no signs, no arrows. Grid: 5 columns, 2 rows.
+Style: flat vector sticker art for a toddler's game. Thick, even, dark outline around every shape
+(the outline is a darker shade of that shape's own color, never black). Flat solid fills only: no
+gradients, no shading, no texture, no glow, no drop shadow, no highlights except where named. Round,
+chunky, soft corners, nothing thin or spiky. Very few colors. No text, no letters, no numbers, no
+logos anywhere. Each item sits alone in its own cell of an even grid with wide empty space around
+it; nothing touches anything else. Transparent background (or plain white). Wide image.
+```
+
+---
+
+## 12. The road strips (the lab's home roads; not rolled yet)
+
+John (2026-12-22) does not want a road that looks put together from circles and lines by code: the
+map itself should be drawn, in pieces the game can stack. So a road is a pile of drawn strips of
+meadow, each with three or four clearings on a winding stretch of road that comes in across its
+bottom edge near the left end and leaves across its top edge near the right end. Every other strip
+is flipped left to right, so the road snakes up the screen. Fours and threes add up to any chapter
+length from six up (the shortest chapter has seven puzzles). The grass is left bare on purpose: the
+same strip comes around many times, and the stickers of sheet 11, set on the free grass in
+different spots each time, keep two copies from looking alike. The bake is to find the clearings,
+the two road ends and the free grass of each strip, so nothing is placed by hand. Attach the road
+sheet. Save as `art/sheets/12-strips.png`.
+
+```
+Same style as the attached picture, made to be stacked into one long winding road. Three items, one
+above another, for a toddler's game. Each is a wide, low island of meadow grass seen from above
+(#b9e495, wavy bumpy outline #5f9a38, drawn like the attached patches), a little more than twice as
+wide as it is tall; all three the same width and height. On each, one sandy dirt road (#efc07f,
+outline #8c3c02), the same width as the attached roads, comes in across the BOTTOM edge near the
+LEFT end of the island, wanders to the right in a lazy wave through round sandy clearings, like
+beads on a string, and leaves across the TOP edge near the RIGHT end. Where the road crosses the
+island's edge it is simply cut off by the outline, exactly like the bottom of the attached roads.
+1: FOUR clearings spread evenly from left to right, in a gentle wave: low, high, low, high.
+2: FOUR clearings spread evenly from left to right, in a soft arch: the two middle ones a little
+higher than the two end ones.
+3: THREE clearings spread evenly from left to right: low, high, low.
+Every clearing is the same size on all three islands, about one sixth as wide as the island. The
+clearings are EMPTY: nothing stands on them, no signs, no arrows, no characters, no flags, no
+footprints. The grass is completely BARE: no flowers, no bushes, no mushrooms, no stones, nothing
+but the road and its clearings. Grid: 1 column, 3 rows.
+Style: flat vector sticker art for a toddler's game. Thick, even, dark outline around every shape
+(the outline is a darker shade of that shape's own color, never black). Flat solid fills only: no
+gradients, no shading, no texture, no glow, no drop shadow, no highlights except where named. Round,
+chunky, soft corners, nothing thin or spiky. Very few colors. No text, no letters, no numbers, no
+logos anywhere. Each item sits alone in its own cell of an even grid with wide empty space around
+it; nothing touches anything else. Transparent background (or plain white). Tall image.
+```
+
+---
+
 ## After a sheet comes back
 
 One script bakes every sheet: `python scripts/bake-art.py [friends|treats|rocks|all]` (`--check`
@@ -394,3 +466,7 @@ crashes when given any setting, so the script runs it on its defaults (fine on a
   the prompt; the cookie's chips are its outline brown). The apple keeps its shine. The cupcake is
   the most detailed (5.3 KB of path), so treats have a 5,500-character budget. In the game since
   this date.
+- **11, the meadow stickers (2026-12-22):** `art/sheets/11-meadow.png` (transparent PNG), ChatGPT,
+  first roll, in prompt order. Colors in the recipe are sampled from the sheet. The flag is in the
+  game since this date (the lab's home roads, and the crossroads and road signs of helpers 2); the
+  nine bits of scenery wait for the road strips (sheet 12).

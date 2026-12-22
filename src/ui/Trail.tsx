@@ -13,7 +13,7 @@
 // and the first unfinished one throbs, the same marks as the crossroads and
 // road signs of the helper puzzles (ForkSign.tsx). The door opens scrolled to
 // the throbbing one. Everything is open: there are no locks here. The road
-// itself is drawn by code as a stand-in.
+// itself is drawn by code as a stand-in; the flag is John's (sheet 11).
 //
 // The puzzles behind the lab's own modes (count the hops, catch, helpers,
 // helpers 2 and their real look) are saved as finished from here, under their
@@ -37,6 +37,7 @@ import { ChaseScreen } from './ChaseScreen.tsx';
 import { HelpScreen } from './HelpScreen.tsx';
 import { HoldButton, TodayBubble } from './Home.tsx';
 import { COUNT_TREATS, REAL_SKY } from './LabScreen.tsx';
+import { MeadowBit } from './Meadow.tsx';
 import { MeetFriend } from './MeetFriend.tsx';
 import { PlayScreen } from './PlayScreen.tsx';
 import { RealPiece } from './RealPiece.tsx';
@@ -362,8 +363,7 @@ function Patch({ chapter, done, now, onPlay, nowRef }: {
               >
                 {state === 'done' && (
                   <svg viewBox="-50 -50 100 100" aria-hidden="true">
-                    <path d="M-13 30 L-13 -34" stroke="#15803d" strokeWidth={10} strokeLinecap="round" />
-                    <path d="M-13 -34 L30 -18 L-13 -2 Z" fill="#ef4444" stroke="#b91c1c" strokeWidth={6} strokeLinejoin="round" />
+                    <MeadowBit kind="flag" x={6} y={0} size={82} />
                   </svg>
                 )}
                 {state === 'now' && (

@@ -12,9 +12,10 @@
 // played now throbs. The pictures are John's (art/sheets/09-crossroads.png and
 // 10-road.png, baked into crossroadsArt.ts and roadArt.ts; docs/ART_PROMPTS.md,
 // sheets 9 and 10). They are scenery: the clearings are empty, and the markers
-// are drawn on them here, at ENDS and STEPS.
+// are drawn on them here, at ENDS and STEPS. The flag is his too (sheet 11).
 
 import { CROSSROADS_PATHS } from './crossroadsArt.ts';
+import { MeadowBit } from './Meadow.tsx';
 import { ROAD_PATHS } from './roadArt.ts';
 
 type Spots = [number, number][];
@@ -44,11 +45,8 @@ function Sign({ art, spots, cur, done, label }: { art: Art; spots: Spots; cur: n
           <g key={`${i}${state}`} className={`fork-end ${state}`} style={{ transformOrigin: `${x}px ${y}px` }}>
             {state === 'now' && <circle cx={x} cy={y} r={7.5} fill="#fde047" stroke={ROAD_DARK} strokeWidth={2} />}
             {state === 'done' && (
-              // A little flag planted on a finished clearing.
-              <g>
-                <path d={`M${x - 3} ${y + 7} L${x - 3} ${y - 9}`} stroke="#15803d" strokeWidth={2.4} strokeLinecap="round" />
-                <path d={`M${x - 3} ${y - 9} L${x + 7} ${y - 5} L${x - 3} ${y - 1} Z`} fill="#ef4444" stroke="#b91c1c" strokeWidth={1.4} strokeLinejoin="round" />
-              </g>
+              // A little flag planted on a finished clearing (the drawn one, sheet 11).
+              <MeadowBit kind="flag" x={x + 1.5} y={y - 1} size={17} />
             )}
             {state === 'now' && <circle cx={x} cy={y} r={3} fill={ROAD_DARK} />}
           </g>
