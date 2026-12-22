@@ -1418,7 +1418,7 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 4px solid
 @keyframes fork-now { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.28); } }
 @keyframes fork-done { from { transform: scale(0.4); } to { transform: scale(1); } }
 
-/* ==== The lab's home prototype (#/lab/home) and its roads (Trail.tsx) ===== */
+/* ==== The home screen's doors and their roads (Trail.tsx) ===== */
 /* Home: four doors, two by two, and today's puzzle centered under them. */
 .trail-grid { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; justify-items: center; }
 .trail-today { grid-column: 1 / -1; }

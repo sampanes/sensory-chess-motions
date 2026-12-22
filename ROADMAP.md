@@ -420,11 +420,11 @@ per board and team covers every way of standing on it). John played these (2026-
    and no lines of magic (the actual chess book). John played every rung by 2026-12-21 and liked
    them all (helpers 2 "went smooth", both real looks "great").
 
-**Getting the ladder to the kids: a home screen that stays small** (`#/lab/home`, prototype built
-2026-12-22, `src/ui/Trail.tsx`). None of the ladder can be found from the home screen, and John's
-worry is that the home screen only gets muddier as modes are added (seven bubbles and 87 star
-outlines today, already scrolling on a phone). The rule being tried: nothing new ever gets its own
-home bubble. Home is four doors, two by two, with today's puzzle centered under them (John's
+**Getting the ladder to the kids: a home screen that stays small** (`src/ui/Trail.tsx`; a lab
+prototype and THE HOME SCREEN on the same day, 2026-12-22). None of the ladder could be found from
+the old home screen, and John's worry was that a home screen only gets muddier as modes are added
+(seven bubbles and 87 star outlines, already scrolling on a phone). The rule: nothing new ever
+gets its own home bubble. Home is four doors, two by two, with today's puzzle centered under them (John's
 layout), and every mode is a stretch of road behind a door:
 
 - **Friends** (133 puzzles): the seven friend worlds.
@@ -447,9 +447,12 @@ different on every slice. The slices tile: the bake straightens every cut to the
 cross-section, so no join shows (`docs/ART_PROMPTS.md`, sheets 11 and 13; a first try with closed
 islands, sheet 12, showed its joins). When the throbbing clearing is scrolled out of sight, a round
 button with the same mark and an arrow floats at the edge it went off, and a tap rolls the road
-back to it. The real home screen is untouched. Waiting on John's
-verdict; open questions are locks, one shared set of progress for several kids, and what happens
-to the puzzle pictures the old pickers showed.
+back to it. John made it the real home screen the day it was built: the app opens on the doors
+(`#/`), a road is `#/road/<door>`, and the lab links of the prototype still work. The home screen
+it replaced, with the pickers under it, is kept at `#/classic` for a grown-up; no kid screen leads
+there, and its screens send their home button to the doors. Nothing is locked any more (the old
+home opened the friend worlds one at a time). Still open: one shared set of progress for several
+kids, and the puzzle pictures the old pickers showed, which the roads do not have.
 
 Considered, not built: a sticker book (John 2026-11-24: worried that churn and saved progress being
 lost, or stickers a kid does not remember earning after a month away, would confuse more than help).

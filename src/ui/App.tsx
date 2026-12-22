@@ -1,5 +1,7 @@
 // Screens are addressed by the URL hash so the phone's back button works:
-//   #/              home
+//   #/              home: four doors and today's puzzle (Trail.tsx)
+//   #/road/slime    the road behind a door: a clearing per puzzle (#/road/slime/27 = puzzle 27 of it)
+//   #/classic       the home screen before the doors, with its pickers below (kept for grown-ups; no kid screen leads here)
 //   #/friends       the friends folder: every friend world
 //   #/w/rook        a friend's puzzles
 //   #/w/rook/3      puzzle 3 of that friend
@@ -21,7 +23,7 @@
 //   #/lab/help2     the helpers in two moves: the slime's side answers in between (#/lab/help2/3 = puzzle 3, also with /real)
 //   #/lab/boss      a slime boss for each friend world (#/lab/boss/5 = the knight's)
 //   #/lab/count     count the hops: treat puzzles with a hop budget, for a bigger kid (#/lab/count/3 = puzzle 3)
-//   #/lab/home      a home screen of four doors and today's puzzle; each door is a road (Trail.tsx: #/lab/road/slime, #/lab/road/slime/27, #/lab/today)
+//   #/lab/home      where the doors lived as a prototype: #/lab/home, #/lab/road/... and #/lab/today still open the real ones
 
 import { useEffect, useMemo, useState } from 'react';
 import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
@@ -42,7 +44,7 @@ import {
   LabBossScreen, LabCatchScreen, LabChaseScreen, LabCountScreen, LabHelp2Screen, LabHelpScreen, LabScreen, LabSetupScreen, LabSlimeScreen,
 } from './LabScreen.tsx';
 import { TiptoeScreen } from './TiptoeScreen.tsx';
-import { LabHome, RoadScreen, roadLength, TrailPlay, type DoorId } from './Trail.tsx';
+import { Doors, RoadScreen, roadLength, TrailPlay, type DoorId } from './Trail.tsx';
 import { TiptoeWorld } from './TiptoeWorld.tsx';
 import { MeetFriend } from './MeetFriend.tsx';
 import { PlayScreen } from './PlayScreen.tsx';
@@ -58,13 +60,13 @@ import { SNEAK_MODES, PAWN_MODE, type SneakMode } from './sneakModes.tsx';
 
 type Route =
   | { screen: 'home' }
+  | { screen: 'classic' }
   | { screen: 'friends' }
   | { screen: 'world'; wi: number }
   | { screen: 'play'; wi: number; li: number }
   | { screen: 'bedtime' }
   | { screen: 'bed'; li: number }
-  | { screen: 'today'; lab?: boolean }
-  | { screen: 'labHome' }
+  | { screen: 'today' }
   | { screen: 'trailRoad'; door: DoorId }
   | { screen: 'trailPlay'; door: DoorId; index: number }
   | { screen: 'sneakWorld'; mode: SneakMode }
@@ -94,13 +96,14 @@ function tidyHash(raw: string): string {
 
 function parseHash(raw: string): Route {
   const hash = tidyHash(raw);
-  if (hash === '#/today') return { screen: 'today' };
+  if (hash === '#/today' || hash === '#/lab/today') return { screen: 'today' };
   if (hash === '#/friends') return { screen: 'friends' };
-  if (hash === '#/lab/today') return { screen: 'today', lab: true };
-  const trail = /^#\/lab\/(?:home|road(?:\/(friends|hops|slime|real)(?:\/(\d+))?)?)$/.exec(hash);
+  if (hash === '#/classic') return { screen: 'classic' };
+  // The roads behind the home screen's doors (and the lab links they had as a prototype).
+  const trail = /^#\/(?:lab\/)?(?:home|road(?:\/(friends|hops|slime|real)(?:\/(\d+))?)?)$/.exec(hash);
   if (trail) {
     const door = trail[1] as DoorId | undefined;
-    if (!door) return { screen: 'labHome' };
+    if (!door) return { screen: 'home' };
     const index = trail[2] ? Number(trail[2]) - 1 : -1;
     return index >= 0 && index < roadLength(door) ? { screen: 'trailPlay', door, index } : { screen: 'trailRoad', door };
   }
@@ -287,10 +290,20 @@ export function App() {
     );
   }
 
-  if (route.screen === 'labHome') {
+  if (route.screen === 'classic') {
     return (
       <>
-        <LabHome progress={progress} onGrownUps={() => setGrownUps(true)} />
+        <Home
+          progress={progress}
+          onFriends={() => go('#/friends')}
+          onBedtime={() => go('#/bed')}
+          onToday={() => go('#/today')}
+          onTiptoe={() => go('#/tiptoe')}
+          onPawn={() => go(`#/${PAWN_MODE.path}`)}
+          onSetup={() => go('#/setup')}
+          onBosses={() => go('#/boss')}
+          onGrownUps={() => setGrownUps(true)}
+        />
         {grownUps && <GrownUps progress={progress} update={update} onClose={() => setGrownUps(false)} />}
       </>
     );
@@ -363,7 +376,7 @@ export function App() {
   }
 
   if (route.screen === 'today') {
-    return <TodayLevel home={route.lab ? '#/lab/home' : '#/'} progress={progress.done} onDone={(id, own) => update((p) => markFinished(p, id, own))} />;
+    return <TodayLevel home="#/" progress={progress.done} onDone={(id, own) => update((p) => markFinished(p, id, own))} />;
   }
 
   if (route.screen === 'world' || route.screen === 'play') {
@@ -405,17 +418,7 @@ export function App() {
 
   return (
     <>
-      <Home
-        progress={progress}
-        onFriends={() => go('#/friends')}
-        onBedtime={() => go('#/bed')}
-        onToday={() => go('#/today')}
-        onTiptoe={() => go('#/tiptoe')}
-        onPawn={() => go(`#/${PAWN_MODE.path}`)}
-        onSetup={() => go('#/setup')}
-        onBosses={() => go('#/boss')}
-        onGrownUps={() => setGrownUps(true)}
-      />
+      <Doors progress={progress} onGrownUps={() => setGrownUps(true)} />
       {grownUps && <GrownUps progress={progress} update={update} onClose={() => setGrownUps(false)} />}
     </>
   );

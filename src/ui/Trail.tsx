@@ -1,12 +1,12 @@
-// The lab's home screen prototype (#/lab/home), for John's worry that the home
-// screen only gets muddier as modes are added. The rule it tries: nothing new
-// ever gets its own home bubble. Home is four doors and today's puzzle, and
-// every mode is a stretch of road behind one of the doors.
+// The home screen (since 2026-12-22; before that a lab prototype at #/lab/home),
+// made for John's worry that a home screen only gets muddier as modes are added.
+// Its rule: nothing new ever gets its own home bubble. Home is four doors and
+// today's puzzle, and every mode is a stretch of road behind one of the doors.
 //
-//   #/lab/home            the five bubbles
-//   #/lab/road/slime      a door's road: a clearing per puzzle, bottom to top
-//   #/lab/road/slime/27   puzzle 27 of that road
-//   #/lab/today           today's puzzle, coming back to this home
+//   #/                the five bubbles
+//   #/road/slime      a door's road: a clearing per puzzle, bottom to top
+//   #/road/slime/27   puzzle 27 of that road
+//   #/today           today's puzzle (App.tsx)
 //
 // A road is cut into chapters (one per mode, or per friend), each on its own
 // patch of meadow under its own sky. A flag stands on every finished clearing
@@ -25,9 +25,9 @@
 // and the stickers of sheet 11 (the flag, and scenery set on the free grass,
 // different on every slice) need no placing by hand.
 //
-// The puzzles behind the lab's own modes (count the hops, catch, helpers,
-// helpers 2 and their real look) are saved as finished from here, under their
-// level ids (the real look adds "-real"); they had no saved progress before.
+// The puzzles that came from the lab (count the hops, catch, helpers, helpers 2
+// and their real look) are saved as finished from here, under their level ids
+// (the real look adds "-real"); the lab's own screens save nothing.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
@@ -283,7 +283,7 @@ function DoorPicture({ id }: { id: DoorId }) {
   return <div className="bubble trail-wood">{realPair}</div>;
 }
 
-export function LabHome({ progress, onGrownUps }: { progress: Progress; onGrownUps: () => void }) {
+export function Doors({ progress, onGrownUps }: { progress: Progress; onGrownUps: () => void }) {
   return (
     <div className="screen home trail-home">
       <div className="hills" aria-hidden="true" />
@@ -296,7 +296,7 @@ export function LabHome({ progress, onGrownUps }: { progress: Progress; onGrownU
               key={id}
               className="world-bubble trail-door"
               aria-label={`${DOORS[id].name}: ${done} of ${stops.length} done`}
-              onClick={() => { wakeAudio(); sfx.tap(); go(`#/lab/road/${id}`); }}
+              onClick={() => { wakeAudio(); sfx.tap(); go(`#/road/${id}`); }}
             >
               <div className="trail-door-pic">
                 <DoorPicture id={id} />
@@ -311,7 +311,7 @@ export function LabHome({ progress, onGrownUps }: { progress: Progress; onGrownU
           );
         })}
         <div className="trail-today">
-          <TodayBubble progress={progress} onOpen={() => go('#/lab/today')} />
+          <TodayBubble progress={progress} onOpen={() => go('#/today')} />
         </div>
       </div>
       <HoldButton onHeld={onGrownUps} />
@@ -546,7 +546,7 @@ export function RoadScreen({ door: id, progress }: { door: DoorId; progress: Pro
   return (
     <div className="screen trail">
       <div className="topbar trail-top">
-        <button className="round-btn" onClick={() => { sfx.tap(); go('#/lab/home'); }} aria-label="Home">
+        <button className="round-btn" onClick={() => { sfx.tap(); go('#/'); }} aria-label="Home">
           <HomeIcon className="icon" />
         </button>
       </div>
@@ -558,7 +558,7 @@ export function RoadScreen({ door: id, progress }: { door: DoorId; progress: Pro
             done={progress.done}
             now={now}
             nowRef={(el) => { nowEl.current = el; }}
-            onPlay={(s) => go(`#/lab/road/${id}/${stops.indexOf(s) + 1}`)}
+            onPlay={(s) => go(`#/road/${id}/${stops.indexOf(s) + 1}`)}
           />
         ))}
         <div ref={end} />
@@ -641,7 +641,7 @@ export function TrailPlay({ door: id, index, progress, update }: {
   const stops = stopsOf(door);
   const stop = stops[index];
   const chapter = door.chapters.find((c) => c.stops.includes(stop))!;
-  const road = `#/lab/road/${id}`;
+  const road = `#/road/${id}`;
   // The last clearing of a chapter goes back to the road, to see the flag go up.
   const lastOfChapter = chapter.stops[chapter.stops.length - 1] === stop;
   const p: StopProps = {
