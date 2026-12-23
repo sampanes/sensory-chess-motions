@@ -454,6 +454,16 @@ there, and its screens send their home button to the doors. Nothing is locked an
 home opened the friend worlds one at a time). Still open: one shared set of progress for several
 kids, and the puzzle pictures the old pickers showed, which the roads do not have.
 
+How it is put together, so that more puzzles stay cheap to add (2026-12-22): `src/content/roads.ts`
+is the one table of which puzzle is on which road; `src/ui/roadMap.ts` lays a chapter's map out
+(plain arithmetic, nothing random); `src/ui/PlayStop.tsx` holds the screen of each kind of puzzle,
+and the roads and the old pickers both play through it; `src/ui/Trail.tsx` only draws.
+`tests/roads.test.ts` checks the table and the layout (every puzzle on a road, no id twice, the
+road meeting itself at every cut for a chapter of any length), and `npm run walk`
+(`scripts/walk.ts`) opens the home screen, every road and every clearing in a headless browser;
+the deploy runs both and publishes nothing if either trips. What to touch for a new puzzle, list
+or kind of puzzle: README, "Where a puzzle shows up".
+
 Considered, not built: a sticker book (John 2026-11-24: worried that churn and saved progress being
 lost, or stickers a kid does not remember earning after a month away, would confuse more than help).
 

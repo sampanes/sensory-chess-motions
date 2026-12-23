@@ -28,76 +28,29 @@
 // The puzzles that came from the lab (count the hops, catch, helpers, helpers 2
 // and their real look) are saved as finished from here, under their level ids
 // (the real look adds "-real"); the lab's own screens save nothing.
+//
+// Which puzzles are on which road: src/content/roads.ts. Where a chapter's
+// slices, clearings and stickers go: roadMap.ts. The screen of each kind of
+// puzzle: PlayStop.tsx. This file draws the doors and the roads.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
-import { BOSS_LEVELS } from '../content/bosses.ts';
-import { CATCH_LEVELS, CATCH_SKY } from '../content/catch.ts';
-import { HELP_LEVELS, HELP_SKY } from '../content/helpers.ts';
-import { HELP2_LEVELS, HELP2_SKY } from '../content/helpers2.ts';
-import { HOPCOUNT_LEVELS, HOPCOUNT_SKY } from '../content/hopcount.ts';
-import { firstBoard } from '../content/looks.ts';
-import { SETUP_LEVELS, SETUP_SKY } from '../content/setup.ts';
+import { DOOR_IDS, DOORS, stopsOf, type Chapter, type DoorId, type SignKind, type Stop } from '../content/roads.ts';
+import { TIPTOE_SKY } from '../content/tiptoe.ts';
 import { WORLDS } from '../content/worlds.ts';
-import { firstLesson } from '../core/lesson.ts';
 import { markFinished, markWorldMet, needsFriendIntro, type Progress } from '../core/progress.ts';
-import { mustParse } from '../core/puzzle.ts';
 import { FriendArt, GRUMPY, HomeIcon, StarIcon } from './art.tsx';
-import { ChaseScreen } from './ChaseScreen.tsx';
-import { HelpScreen } from './HelpScreen.tsx';
 import { HoldButton, TodayBubble } from './Home.tsx';
-import { COUNT_TREATS, REAL_SKY } from './LabScreen.tsx';
 import { MeadowBit } from './Meadow.tsx';
-import type { MeadowKind } from './meadowArt.ts';
 import { MeetFriend } from './MeetFriend.tsx';
 import { reducedMotion } from './motion.ts';
-import { PlayScreen } from './PlayScreen.tsx';
+import { PlayStop } from './PlayStop.tsx';
 import { RealPiece } from './RealPiece.tsx';
-import { SetupPicture, SetupScreen } from './SetupScreen.tsx';
+import { chapterMap, MAP_W, MARGIN, SIDE } from './roadMap.ts';
+import { SetupPicture } from './SetupScreen.tsx';
 import { SlimeArt } from './slime.tsx';
-import { SlimeScreen } from './SlimeScreen.tsx';
-import { STRIP_PATHS, STRIP_TAGS, type StripKind } from './stripArt.ts';
-import { PAWN_MODE, TIPTOE_MODE, type SneakMode } from './sneakModes.tsx';
 import { sfx, wakeAudio } from './sound.ts';
-import { TiptoeScreen } from './TiptoeScreen.tsx';
+import { STRIP_PATHS, STRIP_TAGS } from './stripArt.ts';
 import { WORLD_LEVEL_IDS } from './useProgress.ts';
-
-export type DoorId = 'friends' | 'hops' | 'slime' | 'real';
-export const DOOR_IDS: readonly DoorId[] = ['friends', 'hops', 'slime', 'real'];
-
-type Play =
-  | { kind: 'world'; wi: number; li: number }
-  | { kind: 'sneak'; mode: SneakMode; li: number }
-  | { kind: 'count'; li: number }
-  | { kind: 'bed'; li: number }
-  | { kind: 'boss'; li: number }
-  | { kind: 'catch'; li: number }
-  | { kind: 'help'; li: number; two: boolean; real: boolean }
-  | { kind: 'setup'; li: number };
-
-interface Stop {
-  /** The id it is saved as finished under. */
-  id: string;
-  play: Play;
-}
-
-interface Chapter {
-  key: string;
-  /** Grown-up name, for screen readers only. */
-  name: string;
-  sky: string;
-  /** What stands in its round sign: pieces sized by the bubble classes. */
-  picture: ReactNode;
-  /** A class that paints the sign's bubble in place of the sky (the night sky, the wooden board). */
-  bubble?: string;
-  stops: Stop[];
-}
-
-interface Door {
-  id: DoorId;
-  name: string;
-  chapters: Chapter[];
-}
 
 const slimeAndHelper = (
   <>
@@ -113,141 +66,63 @@ const tiptoePair = (
   </>
 );
 
-const DOORS: Record<DoorId, Door> = {
-  friends: {
-    id: 'friends',
-    name: 'Friends',
-    chapters: WORLDS.map((w, wi) => ({
-      key: w.id,
-      name: `${w.id} puzzles`,
-      sky: w.sky,
-      picture: w.faces.map((k, i) => <FriendArt key={k} kind={k} className={w.faces.length > 1 ? `bubble-friend pair-${i}` : 'bubble-friend'} />),
-      stops: w.levels.map((l, li) => ({ id: l.id, play: { kind: 'world', wi, li } })),
-    })),
+/** What stands in a chapter's round sign: pieces sized by the bubble classes. */
+interface Sign {
+  picture: ReactNode;
+  /** A class that paints the sign's bubble in place of the sky (the night sky, the wooden board). */
+  bubble?: string;
+}
+
+const SIGNS: Record<Exclude<SignKind, 'world'>, Sign> = {
+  pawn: {
+    picture: (
+      <>
+        <FriendArt kind="pawn" colors={GRUMPY} className="bubble-friend pair-0" />
+        <FriendArt kind="pawn" className="bubble-friend pair-1" />
+      </>
+    ),
   },
-  hops: {
-    id: 'hops',
-    name: 'Tricky hops',
-    chapters: [
-      {
-        key: 'pawn',
-        name: PAWN_MODE.name,
-        sky: PAWN_MODE.sky,
-        picture: (
-          <>
-            <FriendArt kind="pawn" colors={GRUMPY} className="bubble-friend pair-0" />
-            <FriendArt kind="pawn" className="bubble-friend pair-1" />
-          </>
-        ),
-        stops: PAWN_MODE.levels.map((l, li) => ({ id: l.id, play: { kind: 'sneak', mode: PAWN_MODE, li } })),
-      },
-      {
-        key: 'tiptoe',
-        name: TIPTOE_MODE.name,
-        sky: TIPTOE_MODE.sky,
-        picture: tiptoePair,
-        stops: TIPTOE_MODE.levels.map((l, li) => ({ id: l.id, play: { kind: 'sneak', mode: TIPTOE_MODE, li } })),
-      },
-      {
-        key: 'count',
-        name: 'Count the hops puzzles',
-        sky: HOPCOUNT_SKY,
-        picture: <FriendArt kind="knight" className="bubble-friend" />,
-        stops: HOPCOUNT_LEVELS.map((l, li) => ({ id: l.id, play: { kind: 'count', li } })),
-      },
-    ],
+  tiptoe: { picture: tiptoePair },
+  count: { picture: <FriendArt kind="knight" className="bubble-friend" /> },
+  bed: {
+    bubble: 'night',
+    picture: (
+      <>
+        <div className="bubble-moon" />
+        <SlimeArt className="bubble-friend" />
+      </>
+    ),
   },
-  slime: {
-    id: 'slime',
-    name: 'Slime',
-    chapters: [
-      {
-        key: 'bed',
-        name: 'Bedtime puzzles',
-        sky: BEDTIME_SKY,
-        bubble: 'night',
-        picture: (
-          <>
-            <div className="bubble-moon" />
-            <SlimeArt className="bubble-friend" />
-          </>
-        ),
-        stops: BEDTIME_LEVELS.map((l, li) => ({ id: l.id, play: { kind: 'bed', li } })),
-      },
-      {
-        key: 'boss',
-        name: 'Slime bosses',
-        sky: BEDTIME_SKY,
-        picture: <SlimeArt crown className="bubble-friend" />,
-        stops: BOSS_LEVELS.map((l, li) => ({ id: l.id, play: { kind: 'boss', li } })),
-      },
-      {
-        key: 'catch',
-        name: 'Catch each slime puzzles',
-        sky: CATCH_SKY,
-        picture: (
-          <>
-            <SlimeArt className="bubble-friend pair-0" />
-            <SlimeArt className="bubble-friend pair-1" />
-          </>
-        ),
-        stops: CATCH_LEVELS.map((l, li) => ({ id: l.id, play: { kind: 'catch', li } })),
-      },
-      {
-        key: 'help',
-        name: 'Slime helper puzzles',
-        sky: HELP_SKY,
-        picture: slimeAndHelper,
-        stops: HELP_LEVELS.map((l, li) => ({ id: l.id, play: { kind: 'help', li, two: false, real: false } })),
-      },
-      {
-        key: 'help2',
-        name: 'Slime helper puzzles in two moves',
-        sky: HELP2_SKY,
-        picture: slimeAndHelper,
-        stops: HELP2_LEVELS.map((l, li) => ({ id: l.id, play: { kind: 'help', li, two: true, real: false } })),
-      },
-    ],
+  boss: { picture: <SlimeArt crown className="bubble-friend" /> },
+  catch: {
+    picture: (
+      <>
+        <SlimeArt className="bubble-friend pair-0" />
+        <SlimeArt className="bubble-friend pair-1" />
+      </>
+    ),
   },
-  real: {
-    id: 'real',
-    name: 'Real board',
-    chapters: [
-      {
-        key: 'setup',
-        name: 'Set up the board puzzles',
-        sky: SETUP_SKY,
-        picture: <SetupPicture />,
-        stops: SETUP_LEVELS.map((l, li) => ({ id: l.id, play: { kind: 'setup', li } })),
-      },
-      {
-        key: 'help-real',
-        name: 'Checkmate puzzles in one move',
-        sky: REAL_SKY,
-        bubble: 'trail-wood',
-        picture: realPair,
-        stops: HELP_LEVELS.map((l, li) => ({ id: `${l.id}-real`, play: { kind: 'help', li, two: false, real: true } })),
-      },
-      {
-        key: 'help2-real',
-        name: 'Checkmate puzzles in two moves',
-        sky: REAL_SKY,
-        bubble: 'trail-wood',
-        picture: (
-          <>
-            <RealPiece side="white" kind="knight" className="bubble-friend pair-0" />
-            <RealPiece side="white" kind="rook" className="bubble-friend pair-1" />
-          </>
-        ),
-        stops: HELP2_LEVELS.map((l, li) => ({ id: `${l.id}-real`, play: { kind: 'help', li, two: true, real: true } })),
-      },
-    ],
+  help: { picture: slimeAndHelper },
+  help2: { picture: slimeAndHelper },
+  setup: { picture: <SetupPicture /> },
+  'help-real': { bubble: 'trail-wood', picture: realPair },
+  'help2-real': {
+    bubble: 'trail-wood',
+    picture: (
+      <>
+        <RealPiece side="white" kind="knight" className="bubble-friend pair-0" />
+        <RealPiece side="white" kind="rook" className="bubble-friend pair-1" />
+      </>
+    ),
   },
 };
 
-const stopsOf = (door: Door): Stop[] => door.chapters.flatMap((c) => c.stops);
-/** How many puzzles a door's road holds. */
-export const roadLength = (id: DoorId): number => stopsOf(DOORS[id]).length;
+function signOf(chapter: Chapter): Sign {
+  if (chapter.sign !== 'world') return SIGNS[chapter.sign];
+  // A friend world's chapter is named after it: its faces stand in the sign.
+  const faces = WORLDS.find((w) => w.id === chapter.key)?.faces ?? [];
+  return { picture: faces.map((k, i) => <FriendArt key={k} kind={k} className={faces.length > 1 ? `bubble-friend pair-${i}` : 'bubble-friend'} />) };
+}
 
 function go(hash: string, replace = false) {
   if (replace) window.location.replace(hash);
@@ -271,7 +146,7 @@ function DoorPicture({ id }: { id: DoorId }) {
       </div>
     );
   }
-  if (id === 'hops') return <div className="bubble" style={{ background: TIPTOE_MODE.sky }}>{tiptoePair}</div>;
+  if (id === 'hops') return <div className="bubble" style={{ background: TIPTOE_SKY }}>{tiptoePair}</div>;
   if (id === 'slime') {
     return (
       <div className="bubble night">
@@ -333,110 +208,6 @@ const LAP = 0.15;
  * its road show as a hairline along the soft edge it is clipped at.
  */
 const COATS: readonly string[] = [...new Set(STRIP_PATHS.wave.map(([fill]) => fill))];
-/** The meadow's left and right edge at a cut: the bake made them the same on every slice. */
-const SIDE = STRIP_TAGS.wave.side;
-/** Room at each side for the bumps of the meadow's edge, which stand out past it. */
-const MARGIN = 3.6;
-const MAP_W = SIDE[1] - SIDE[0] + 2 * MARGIN;
-
-/**
- * The strips for a chapter of `n` puzzles, bottom first: fours and threes that add up to `n`
- * (any `n` from six up; a shorter chapter gets fours and leaves its last clearings empty).
- */
-function stripsFor(n: number): StripKind[] {
-  let threes = (4 - (n % 4)) % 4;
-  if (threes * 3 > n) threes = 0;
-  const count = threes + Math.ceil((n - threes * 3) / 4);
-  const kinds: StripKind[] = [];
-  let fours = 0;
-  for (let i = 0; i < count; i++) {
-    // The threes are spread along the road, and the two fours take turns.
-    const three = Math.floor(((i + 1) * threes) / count) > Math.floor((i * threes) / count);
-    kinds.push(three ? 'three' : fours++ % 2 === 0 ? 'wave' : 'arch');
-  }
-  return kinds;
-}
-
-function hash(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-
-interface Laid {
-  kind: StripKind;
-  /** Turned left to right, and upside down. */
-  flipH: boolean;
-  flipV: boolean;
-  /** Where its upper edge sits on the map, and how tall it is. */
-  top: number;
-  h: number;
-}
-
-/** A point of a slice's art, on the map. */
-function onMap(l: Laid, [x, y]: readonly [number, number]): [number, number] {
-  const [c0, c1] = STRIP_TAGS[l.kind].cut;
-  return [(l.flipH ? SIDE[0] + SIDE[1] - x : x) - SIDE[0] + MARGIN, l.top + (l.flipV ? c1 - y : y - c0)];
-}
-
-/**
- * Stack a chapter, bottom first: the cap where the road starts, its strips, the cap turned over
- * where the road ends. Every cut is the same across or its mirror image (the road at the left, or
- * at the right), so a slice only has to be turned until its lower cut has the road where the
- * slice under it left it. There are two ways to turn it each time; which one changes along the road.
- */
-function lay(kinds: readonly StripKind[], seed: string): { slices: Laid[]; strips: Laid[]; h: number } {
-  const strips: Laid[] = kinds.map((kind, i) => {
-    const turned = hash(`${seed}/turn/${i}`) % 2 === 1;
-    // An even strip takes the road in at the left: as drawn, or turned both ways. An odd one at the right.
-    return { kind, flipH: turned, flipV: (i % 2 === 1) !== turned, top: 0, h: 0 };
-  });
-  const slices: Laid[] = [
-    { kind: 'cap', flipH: false, flipV: false, top: 0, h: 0 },
-    ...strips,
-    // The last strip lets the road out at the right if it is an even one.
-    { kind: 'cap', flipH: (kinds.length - 1) % 2 === 0, flipV: true, top: 0, h: 0 },
-  ];
-  let y = 0;
-  for (const l of [...slices].reverse()) {
-    const [c0, c1] = STRIP_TAGS[l.kind].cut;
-    l.top = y;
-    l.h = c1 - c0;
-    y += l.h;
-  }
-  return { slices, strips, h: y };
-}
-
-const BIG: readonly MeadowKind[] = ['tree', 'pond', 'bush', 'stump', 'pebbles'];
-const SMALL: readonly MeadowKind[] = ['pink', 'tuft', 'blue', 'mushroom', 'pink', 'pebbles', 'blue', 'tuft'];
-
-interface Bit { kind: MeadowKind; x: number; y: number; size: number }
-
-/**
- * Scenery for a chapter: stickers on some of the free grass of its slices. The same strip comes
- * around many times, so which spots are used, and what stands on them, turns on the chapter and
- * on where the slice is in it.
- */
-function scenery(slices: readonly Laid[], seed: string): Bit[] {
-  const bits: Bit[] = [];
-  let big = hash(seed) % BIG.length;
-  let small = hash(`${seed}!`) % SMALL.length;
-  for (const [i, l] of slices.entries()) {
-    const want = 2 + (hash(`${seed}/${i}`) % 2);
-    let put = 0;
-    for (const [k, [x, y, r]] of STRIP_TAGS[l.kind].grass.entries()) {
-      if (put >= want) break;
-      // Leave some of the grass empty, a different part each time.
-      if (hash(`${seed}/${i}/${k}`) % 5 < 2) continue;
-      const kind = r >= 5.6 ? BIG[big++ % BIG.length] : SMALL[small++ % SMALL.length];
-      const most = kind === 'pink' || kind === 'blue' || kind === 'tuft' ? 7 : kind === 'mushroom' || kind === 'pebbles' ? 8.5 : 12;
-      const [mx, my] = onMap(l, [x, y]);
-      bits.push({ kind, x: mx, y: my, size: Math.min(r * 1.65, most) });
-      put++;
-    }
-  }
-  return bits;
-}
 
 function Patch({ chapter, done, now, onPlay, nowRef }: {
   chapter: Chapter;
@@ -446,16 +217,8 @@ function Patch({ chapter, done, now, onPlay, nowRef }: {
   onPlay: (stop: Stop) => void;
   nowRef: (el: HTMLButtonElement | null) => void;
 }) {
-  const map = useMemo(() => {
-    const { slices, strips, h } = lay(stripsFor(chapter.stops.length), chapter.key);
-    // Every drawn clearing in walking order: where it is and how big. A strip turned upside
-    // down is walked from the other end.
-    const spots = strips.flatMap((l) => {
-      const { stops, r } = STRIP_TAGS[l.kind];
-      return (l.flipV ? [...stops].reverse() : stops).map((p) => ({ at: onMap(l, p), r }));
-    });
-    return { slices, h, spots, bits: scenery(slices, chapter.key) };
-  }, [chapter]);
+  const map = useMemo(() => chapterMap(chapter.key, chapter.stops.length), [chapter]);
+  const sign = useMemo(() => signOf(chapter), [chapter]);
   const { h, spots } = map;
   const w = MAP_W;
   const finished = chapter.stops.every((s) => done.includes(s.id));
@@ -513,7 +276,7 @@ function Patch({ chapter, done, now, onPlay, nowRef }: {
         aria-label={`${chapter.name}: play the next one`}
         onClick={() => { wakeAudio(); sfx.tap(); onPlay(next); }}
       >
-        <div className={`bubble ${chapter.bubble ?? ''}`} style={chapter.bubble ? undefined : { background: chapter.sky }}>{chapter.picture}</div>
+        <div className={`bubble ${sign.bubble ?? ''}`} style={sign.bubble ? undefined : { background: chapter.sky }}>{sign.picture}</div>
         {finished && <StarIcon className="trail-sign-star" />}
       </button>
     </section>
@@ -586,51 +349,6 @@ export function RoadScreen({ door: id, progress }: { door: DoorId; progress: Pro
 
 // ---- Playing a clearing ------------------------------------------------------
 
-interface StopProps {
-  top: ReactNode;
-  win: (own?: boolean) => void;
-  next: () => void;
-  home: () => void;
-}
-
-function WorldStop({ wi, li, progress, top, win, next, home }: StopProps & { wi: number; li: number; progress: Progress }) {
-  const world = WORLDS[wi];
-  const level = world.levels[li];
-  const puzzle = useMemo(() => mustParse(level.grid), [level]);
-  return (
-    <PlayScreen
-      puzzle={puzzle}
-      treat={world.treat}
-      sky={world.sky}
-      board={firstBoard(world.id, li, world.levels.length)}
-      replay={progress.done.includes(level.id)}
-      eagerHint={li === 0}
-      lesson={firstLesson(progress, wi, li)}
-      dots={top}
-      onWin={win}
-      onNext={next}
-      onHome={home}
-    />
-  );
-}
-
-function CountStop({ li, top, win, next, home }: StopProps & { li: number }) {
-  const level = HOPCOUNT_LEVELS[li];
-  const puzzle = useMemo(() => mustParse(level.grid), [level]);
-  return (
-    <PlayScreen
-      puzzle={puzzle}
-      treat={COUNT_TREATS[li % COUNT_TREATS.length]}
-      sky={HOPCOUNT_SKY}
-      count
-      dots={top}
-      onWin={win}
-      onNext={next}
-      onHome={home}
-    />
-  );
-}
-
 export function TrailPlay({ door: id, index, progress, update }: {
   door: DoorId;
   index: number;
@@ -642,71 +360,25 @@ export function TrailPlay({ door: id, index, progress, update }: {
   const stop = stops[index];
   const chapter = door.chapters.find((c) => c.stops.includes(stop))!;
   const road = `#/road/${id}`;
+  const home = () => go(road);
   // The last clearing of a chapter goes back to the road, to see the flag go up.
   const lastOfChapter = chapter.stops[chapter.stops.length - 1] === stop;
-  const p: StopProps = {
-    top: <StarIcon filled={progress.done.includes(stop.id)} className="dot-star current" />,
-    win: (own = true) => update((was) => markFinished(was, stop.id, own)),
-    next: () => go(lastOfChapter ? road : `${road}/${index + 2}`, true),
-    home: () => go(road),
-  };
   const play = stop.play;
-  const key = `${id}-${index}`;
   if (play.kind === 'world') {
     const world = WORLDS[play.wi];
     if (needsFriendIntro(progress, world.id, WORLD_LEVEL_IDS[play.wi])) {
-      return <MeetFriend key={world.id} world={world} onMet={() => update((was) => markWorldMet(was, world.id))} onHome={p.home} />;
+      return <MeetFriend key={world.id} world={world} onMet={() => update((was) => markWorldMet(was, world.id))} onHome={home} />;
     }
-    return <WorldStop key={key} wi={play.wi} li={play.li} progress={progress} {...p} />;
   }
-  if (play.kind === 'count') return <CountStop key={key} li={play.li} {...p} />;
-  if (play.kind === 'sneak') {
-    const level = play.mode.levels[play.li];
-    return <TiptoeScreen key={key} grid={level.grid} rules={play.mode.rules(level)} sky={play.mode.sky} peek="never" top={p.top} onWin={p.win} onNext={p.next} onHome={p.home} />;
-  }
-  if (play.kind === 'bed') {
-    const level = BEDTIME_LEVELS[play.li];
-    return (
-      <SlimeScreen
-        key={key}
-        grid={level.grid}
-        tray={level.tray}
-        queenChecks={level.queenChecks}
-        sky={BEDTIME_SKY}
-        variant="beams"
-        eagerHint={BEDTIME_LEVELS.findIndex((l) => l.set === level.set) === play.li}
-        top={p.top}
-        onWin={p.win}
-        onNext={p.next}
-        onHome={p.home}
-      />
-    );
-  }
-  if (play.kind === 'boss') {
-    const level = BOSS_LEVELS[play.li];
-    return <SlimeScreen key={key} grid={level.grid} tray={level.tray} sky={WORLDS[play.li].sky} variant="beams" boss top={p.top} onWin={p.win} onNext={p.next} onHome={p.home} />;
-  }
-  if (play.kind === 'catch') {
-    const level = CATCH_LEVELS[play.li];
-    return <ChaseScreen key={key} grid={level.grid} sky={CATCH_SKY} catchEach eagerHint={play.li === 0} top={p.top} onWin={p.win} onNext={p.next} onHome={p.home} />;
-  }
-  if (play.kind === 'help') {
-    const level = (play.two ? HELP2_LEVELS : HELP_LEVELS)[play.li];
-    return (
-      <HelpScreen
-        key={key}
-        grid={level.grid}
-        sky={play.real ? REAL_SKY : play.two ? HELP2_SKY : HELP_SKY}
-        two={play.two}
-        real={play.real}
-        eagerHint={play.li === 0}
-        top={p.top}
-        onWin={p.win}
-        onNext={p.next}
-        onHome={p.home}
-      />
-    );
-  }
-  const level = SETUP_LEVELS[play.li];
-  return <SetupScreen key={key} level={level} seed={play.li + 1} ghosts sky={SETUP_SKY} eagerHint={play.li === 0} top={p.top} onWin={() => p.win(true)} onNext={p.next} onHome={p.home} />;
+  return (
+    <PlayStop
+      key={`${id}-${index}`}
+      play={play}
+      progress={progress}
+      top={<StarIcon filled={progress.done.includes(stop.id)} className="dot-star current" />}
+      win={(own) => update((was) => markFinished(was, stop.id, own))}
+      next={() => go(lastOfChapter ? road : `${road}/${index + 2}`, true)}
+      home={home}
+    />
+  );
 }

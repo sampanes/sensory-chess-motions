@@ -6,13 +6,15 @@
 //
 // Made by `node scripts/generate-count.ts`; ids are permanent names.
 
-import type { Level } from './worlds.ts';
+import type { Level, TreatKind } from './worlds.ts';
 
 function lv(id: string, ...grid: string[]): Level {
   return { id, grid };
 }
 
 export const HOPCOUNT_SKY = 'linear-gradient(180deg, #fde68a 0%, #fdba74 100%)';
+/** The treat of each puzzle, in turn. */
+export const COUNT_TREATS: readonly TreatKind[] = ['star', 'cupcake', 'apple', 'candy', 'cookie', 'berry', 'carrot'];
 
 export const HOPCOUNT_LEVELS: readonly Level[] = [
   // bishop+knight: 4 hops; nearest-treat takes 5 to 5; score 13.32

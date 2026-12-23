@@ -49,3 +49,5 @@ export const HELP_LEVELS: readonly HelpLevel[] = [
 ];
 
 export const HELP_SKY = '#fce7f3';
+/** The sky behind the wooden board, when the same puzzles are shown as real chess pieces. */
+export const REAL_SKY = '#efe4d3';

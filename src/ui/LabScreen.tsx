@@ -37,10 +37,10 @@ import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
 import { BOSS_LEVELS } from '../content/bosses.ts';
 import { CATCH_LEVELS, CATCH_SKY } from '../content/catch.ts';
 import { CHASE_LEVELS, CHASE_SKY } from '../content/chase.ts';
-import { HELP_LEVELS, HELP_SKY } from '../content/helpers.ts';
+import { HELP_LEVELS, HELP_SKY, REAL_SKY } from '../content/helpers.ts';
 import { HELP2_LEVELS, HELP2_SKY } from '../content/helpers2.ts';
-import { HOPCOUNT_LEVELS, HOPCOUNT_SKY } from '../content/hopcount.ts';
-import { WORLDS, type TreatKind } from '../content/worlds.ts';
+import { COUNT_TREATS, HOPCOUNT_LEVELS, HOPCOUNT_SKY } from '../content/hopcount.ts';
+import { WORLDS } from '../content/worlds.ts';
 import { useMemo } from 'react';
 import { mustParse } from '../core/puzzle.ts';
 import { PlayScreen } from './PlayScreen.tsx';
@@ -73,8 +73,6 @@ const HELP_VARIANTS: { id: HelpVariant; label: string }[] = [
   { id: 'friends', label: 'friends' },
   { id: 'real', label: 'real' },
 ];
-/** The sky behind the wooden board. */
-export const REAL_SKY = '#efe4d3';
 const CHASE_VARIANTS: { id: ChaseVariant; label: string }[] = [
   { id: 'split', label: 'split' },
   { id: 'plain', label: 'plain' },
@@ -94,8 +92,6 @@ export const LAB_CATCH_LEVELS = CATCH_LEVELS;
 export const LAB_HELP_LEVELS = HELP_LEVELS;
 export const LAB_HELP2_LEVELS = HELP2_LEVELS;
 export const LAB_COUNT_LEVELS = HOPCOUNT_LEVELS;
-
-export const COUNT_TREATS: readonly TreatKind[] = ['star', 'cupcake', 'apple', 'candy', 'cookie', 'berry', 'carrot'];
 
 const home = () => window.location.assign(window.location.pathname);
 

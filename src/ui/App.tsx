@@ -28,10 +28,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BEDTIME_LEVELS, BEDTIME_SKY } from '../content/bedtime.ts';
 import { BOSS_LEVELS } from '../content/bosses.ts';
-import { firstBoard } from '../content/looks.ts';
+import { roadLength, type DoorId } from '../content/roads.ts';
 import { SETUP_LEVELS, SETUP_SKY } from '../content/setup.ts';
 import { WORLDS } from '../content/worlds.ts';
-import { firstLesson, type Lesson } from '../core/lesson.ts';
 import { markDone, markFinished, markWorldMet, needsFriendIntro } from '../core/progress.ts';
 import { mustParse } from '../core/puzzle.ts';
 import { makeSetup } from '../core/setup.ts';
@@ -43,19 +42,19 @@ import {
   LAB_BOSS_LEVELS, LAB_CATCH_LEVELS, LAB_CHASE_LEVELS, LAB_COUNT_LEVELS, LAB_HELP2_LEVELS, LAB_HELP_LEVELS, LAB_LEVELS, LAB_SETUP_LEVELS, LAB_SLIME_LEVELS,
   LabBossScreen, LabCatchScreen, LabChaseScreen, LabCountScreen, LabHelp2Screen, LabHelpScreen, LabScreen, LabSetupScreen, LabSlimeScreen,
 } from './LabScreen.tsx';
-import { TiptoeScreen } from './TiptoeScreen.tsx';
-import { Doors, RoadScreen, roadLength, TrailPlay, type DoorId } from './Trail.tsx';
+import { Doors, RoadScreen, TrailPlay } from './Trail.tsx';
 import { TiptoeWorld } from './TiptoeWorld.tsx';
 import { MeetFriend } from './MeetFriend.tsx';
 import { PlayScreen } from './PlayScreen.tsx';
+import { PlayStop } from './PlayStop.tsx';
 import { PuzzlePicker } from './PuzzlePicker.tsx';
-import { SetupPicture, SetupScreen } from './SetupScreen.tsx';
+import { SetupPicture } from './SetupScreen.tsx';
 import { SlimeArt } from './slime.tsx';
 import { today, TODAY_SKY } from './today.ts';
 import { useProgress, WORLD_LEVEL_IDS } from './useProgress.ts';
 import { BossPicture, WorldScreen } from './WorldScreen.tsx';
 import type { ChaseVariant, HelpVariant, LabVariant, SetupVariant } from './LabScreen.tsx';
-import { SlimeScreen, type SlimeVariant } from './SlimeScreen.tsx';
+import type { SlimeVariant } from './SlimeScreen.tsx';
 import { SNEAK_MODES, PAWN_MODE, type SneakMode } from './sneakModes.tsx';
 
 type Route =
@@ -209,19 +208,16 @@ export function App() {
     const { li } = route;
     const level = SETUP_LEVELS[li];
     return (
-      <SetupScreen
+      <PlayStop
         key={level.id}
-        level={level}
-        seed={li + 1}
-        ghosts
-        sky={SETUP_SKY}
-        eagerHint={li === 0}
+        play={{ kind: 'setup', li }}
+        progress={progress}
         top={SETUP_LEVELS.map((l, i) => (
           <StarIcon key={l.id} filled={progress.done.includes(l.id)} className={i === li ? 'dot-star current' : 'dot-star'} />
         ))}
-        onWin={() => update((p) => markDone(p, level.id))}
-        onNext={() => go(li === SETUP_LEVELS.length - 1 ? '#/setup' : `#/setup/${li + 2}`, true)}
-        onHome={() => go('#/setup')}
+        win={() => update((p) => markDone(p, level.id))}
+        next={() => go(li === SETUP_LEVELS.length - 1 ? '#/setup' : `#/setup/${li + 2}`, true)}
+        home={() => go('#/setup')}
       />
     );
   }
@@ -248,17 +244,14 @@ export function App() {
     const level = BOSS_LEVELS[li];
     const next = BOSS_LEVELS[li + 1];
     return (
-      <SlimeScreen
+      <PlayStop
         key={level.id}
-        grid={level.grid}
-        tray={level.tray}
-        sky={WORLDS[li].sky}
-        variant="beams"
-        boss
+        play={{ kind: 'boss', li }}
+        progress={progress}
         top={<StarIcon filled={progress.done.includes(level.id)} className="dot-star current" />}
-        onWin={(own) => update((p) => markFinished(p, level.id, own))}
-        onNext={() => go(fromWorld ? '#/friends' : next ? `#/boss/${next.world}` : '#/boss', true)}
-        onHome={() => go(fromWorld ? `#/w/${level.world}` : '#/boss')}
+        win={(own) => update((p) => markFinished(p, level.id, own))}
+        next={() => go(fromWorld ? '#/friends' : next ? `#/boss/${next.world}` : '#/boss', true)}
+        home={() => go(fromWorld ? `#/w/${level.world}` : '#/boss')}
       />
     );
   }
@@ -272,20 +265,16 @@ export function App() {
     const level = BEDTIME_LEVELS[li];
     const last = li === BEDTIME_LEVELS.length - 1;
     return (
-      <SlimeScreen
+      <PlayStop
         key={level.id}
-        grid={level.grid}
-        tray={level.tray}
-        queenChecks={level.queenChecks}
-        sky={BEDTIME_SKY}
-        variant="beams"
-        eagerHint={BEDTIME_LEVELS.findIndex((l) => l.set === level.set) === li}
+        play={{ kind: 'bed', li }}
+        progress={progress}
         top={BEDTIME_LEVELS.map((l, i) => (l.set !== level.set ? null : (
           <StarIcon key={l.id} filled={progress.done.includes(l.id)} className={i === li ? 'dot-star current' : 'dot-star'} />
         )))}
-        onWin={(own) => update((p) => markFinished(p, level.id, own))}
-        onNext={() => go(last ? '#/bed' : `#/bed/${li + 2}`, true)}
-        onHome={() => go('#/bed')}
+        win={(own) => update((p) => markFinished(p, level.id, own))}
+        next={() => go(last ? '#/bed' : `#/bed/${li + 2}`, true)}
+        home={() => go('#/bed')}
       />
     );
   }
@@ -359,18 +348,16 @@ export function App() {
     const level = mode.levels[li];
     const last = li === mode.levels.length - 1;
     return (
-      <TiptoeScreen
+      <PlayStop
         key={level.id}
-        grid={level.grid}
-        rules={mode.rules(level)}
-        sky={mode.sky}
-        peek="never"
+        play={{ kind: 'sneak', mode: mode.path, li }}
+        progress={progress}
         top={mode.levels.map((l, i) => (l.set !== level.set ? null : (
           <StarIcon key={l.id} filled={progress.done.includes(l.id)} className={i === li ? 'dot-star current' : 'dot-star'} />
         )))}
-        onWin={(own) => update((p) => markFinished(p, level.id, own))}
-        onNext={() => go(last ? `#/${mode.path}` : `#/${mode.path}/${li + 2}`, true)}
-        onHome={() => go(`#/${mode.path}`)}
+        win={(own) => update((p) => markFinished(p, level.id, own))}
+        next={() => go(last ? `#/${mode.path}` : `#/${mode.path}/${li + 2}`, true)}
+        home={() => go(`#/${mode.path}`)}
       />
     );
   }
@@ -394,7 +381,23 @@ export function App() {
   }
 
   if (route.screen === 'play') {
-    return <Level key={`${route.wi}-${route.li}`} wi={route.wi} li={route.li} progress={progress.done} lesson={firstLesson(progress, route.wi, route.li)} onDone={(id, own) => update((p) => markFinished(p, id, own))} />;
+    const { wi, li } = route;
+    const world = WORLDS[wi];
+    const level = world.levels[li];
+    const last = li === world.levels.length - 1;
+    return (
+      <PlayStop
+        key={level.id}
+        play={{ kind: 'world', wi, li }}
+        progress={progress}
+        top={world.levels.map((l, i) => (
+          <StarIcon key={l.id} filled={progress.done.includes(l.id)} className={i === li ? 'dot-star current' : 'dot-star'} />
+        ))}
+        win={(own) => update((p) => markFinished(p, level.id, own))}
+        next={() => go(last ? `#/w/${world.id}/boss` : `#/w/${world.id}/${li + 2}`, true)}
+        home={() => go(`#/w/${world.id}`)}
+      />
+    );
   }
 
   if (route.screen === 'world') {
@@ -421,33 +424,6 @@ export function App() {
       <Doors progress={progress} onGrownUps={() => setGrownUps(true)} />
       {grownUps && <GrownUps progress={progress} update={update} onClose={() => setGrownUps(false)} />}
     </>
-  );
-}
-
-function Level({ wi, li, progress, lesson, onDone }: { wi: number; li: number; progress: readonly string[]; lesson: Lesson; onDone: (id: string, own: boolean) => void }) {
-  const world = WORLDS[wi];
-  const level = world.levels[li];
-  const puzzle = useMemo(() => mustParse(level.grid), [level]);
-  const last = li === world.levels.length - 1;
-
-  const dots = world.levels.map((l, i) => (
-    <StarIcon key={l.id} filled={progress.includes(l.id)} className={i === li ? 'dot-star current' : 'dot-star'} />
-  ));
-
-  return (
-    <PlayScreen
-      puzzle={puzzle}
-      treat={world.treat}
-      sky={world.sky}
-      board={firstBoard(world.id, li, world.levels.length)}
-      replay={progress.includes(level.id)}
-      eagerHint={li === 0}
-      lesson={lesson}
-      dots={dots}
-      onWin={(own) => onDone(level.id, own)}
-      onNext={() => go(last ? `#/w/${world.id}/boss` : `#/w/${world.id}/${li + 2}`, true)}
-      onHome={() => go(`#/w/${world.id}`)}
-    />
   );
 }
 

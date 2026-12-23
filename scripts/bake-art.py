@@ -223,7 +223,7 @@ RECIPES = {
         },
         'open': 'export const STRIP_PATHS: Record<StripKind, readonly (readonly [string, string])[]> = {',
         'head': [
-            "// The slices a road of the lab's home is stacked from. Three are strips of one long meadow,",
+            '// The slices a road of the home screen is stacked from. Three are strips of one long meadow,',
             '// cut straight across at top and bottom, with a winding stretch of road through four',
             '// clearings (wave, arch) or three: the road crosses the bottom cut at the left and the top',
             '// cut at the right. The cap is the rounded end of the meadow, where the road starts.',
@@ -240,6 +240,8 @@ RECIPES = {
             '  cut: readonly [number, number];',
             '  /** The left and right edge of the meadow at a cut, the same on every slice. */',
             '  side: readonly [number, number];',
+            '  /** The middle of the road where it crosses the top cut, and the bottom one (the cap has no bottom cut). */',
+            '  road: readonly [number, number | null];',
             '  /** The middle of each clearing, left to right: walking order, as drawn. */',
             '  stops: readonly (readonly [number, number])[];',
             '  /** How big a clearing is: its radius, outline and all. */',
@@ -768,8 +770,8 @@ def layers(canvas, names):
     ]
 
 
-def tags(canvas, names, stops, scale, cut, side):
-    """What the game needs to know about a slice: its cuts and sides, its clearings, its free grass."""
+def tags(canvas, names, stops, scale, cut, side, road):
+    """What the game needs to know about a slice: its cuts and sides, where the road crosses a cut, its clearings, its free grass."""
     from scipy import ndimage
 
     def mask(*which):
@@ -803,8 +805,9 @@ def tags(canvas, names, stops, scale, cut, side):
         grass.append([u(x), u(y), u(rad)])
         yy, xx = np.ogrid[:room.shape[0], :room.shape[1]]
         room = np.minimum(room, np.maximum(np.hypot(yy - y, xx - x) - rad * 1.15, 0))
-    return ('{ cut: %s, side: %s, stops: %s, r: %s,\n    grass: %s }'
+    return ('{ cut: %s, side: %s, road: [%s], stops: %s, r: %s,\n    grass: %s }'
             % ([round(cut[0], 2), round(cut[1], 2)], [round(side[0], 2), round(side[1], 2)],
+               ', '.join('null' if v is None else str(round(v, 2)) for v in road),
                [[u(x), u(y)] for x, y in spots], u(r), grass))
 
 
@@ -845,7 +848,10 @@ def bake(name, preview=None):
             h, w = piece.shape[:2]
             cut_at = [((side - h) // 2 + v) * 100 / side for v in where['cut']]
             side_at = [((side - w) // 2 + v) * 100 / side for v in where['side']]
-            found.append(f'  {key}: {tags(canvas, names, rec["stops"][key], scale, cut_at, side_at)},')
+            # The road's middle at a cut: halfway between the outer marks of its outline (the third and sixth of eight).
+            road_at = [None if marks is None else ((side - w) // 2 + (marks[2][0] + marks[5][0]) / 2) * 100 / side
+                       for marks in where['marks']]
+            found.append(f'  {key}: {tags(canvas, names, rec["stops"][key], scale, cut_at, side_at, road_at)},')
         if preview:
             Image.fromarray(canvas).save(Path(preview) / f'{name}-{key}-snapped.png')
         if rec.get('layers'):

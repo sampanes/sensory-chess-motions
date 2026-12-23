@@ -475,6 +475,11 @@ it; nothing touches anything else. Transparent background (or plain white). Tall
 
 ## After a sheet comes back
 
+The bake needs Python with the packages in `scripts/requirements.txt` (`pip install -r
+scripts/requirements.txt`). They are pinned: the tracer decides the exact paths, so another
+version can make `--check` call a baked file stale. It runs on a grown-up's computer only; the
+deploy does not bake.
+
 One script bakes every sheet: `python scripts/bake-art.py [friends|treats|rocks|all]` (`--check`
 fails when an output is stale or a piece is over its budget; `--preview DIR` saves the snapped
 pictures). Each sheet has a recipe in the script: the file name in `art/sheets/`, the output file,

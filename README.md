@@ -58,9 +58,11 @@ npm install
 npm run dev        (dev server; Ctrl+C to stop)
 npm test           (rules, solver, every level, share links, progress, ASCII check)
 npm run build      (typecheck + single-file build into dist/)
+npm run walk       (a headless browser plays through dist/: home, every road, every puzzle)
 ```
 
 Tests use Node's built-in test runner and need Node 22.18+ (Node 24 recommended); no test packages.
+The walk uses Playwright and needs its browser once: `npx playwright install chromium`.
 
 ### Adding a puzzle
 
@@ -86,16 +88,38 @@ rename or reuse one. To add levels:
   widest gaps in that world's climb, and with `--write` adds them to `worlds.ts`.
 - `node scripts/sort-levels.ts` then puts every world back in order, easiest first.
 
+### Where a puzzle shows up
+
+The home screen is four doors, and behind each is a road with a clearing per puzzle.
+`src/content/roads.ts` is the one table that says which puzzles are on which road, in chapters
+(one per mode, or per friend):
+
+- **One more puzzle in a list that is already a chapter** (a friend world, bedtime, the helpers...):
+  add it to its list. The road grows a clearing by itself.
+- **A new list of a kind that exists:** a chapter in `roads.ts`, and its round sign in
+  `src/ui/Trail.tsx` (`SIGNS`).
+- **A new kind of puzzle:** a `Play` in `roads.ts` and its screen in `src/ui/PlayStop.tsx`. The
+  build stops until both are there.
+
+The road's map is laid out from the chapter's name and its number of puzzles
+(`src/ui/roadMap.ts`), so adding a puzzle rearranges that chapter's meadow. Chapters of one, two
+or five puzzles leave a clearing or more empty; every other length fits. `#/road/slime/27`
+counts along the road, so that address moves when a puzzle is added before it; saved flags do
+not, they go by id. `tests/roads.test.ts` checks the table and the layout, and `npm run walk`
+opens every clearing of every road.
+
 ### Layout
 
 | Path | What |
 |------|------|
 | `src/core/` | Pure game logic, no React: puzzle parsing, move rules, BFS solver, share codes, progress |
-| `src/content/worlds.ts` | Every built-in puzzle |
+| `src/content/` | Every built-in puzzle, a file per mode (`worlds.ts` = the friend worlds), and `roads.ts`: which puzzle is on which road |
 | `src/ui/` | React screens, SVG art, synthesized sounds |
 | `tests/` | `node --test` suites |
+| `scripts/` | Level generators, `walk.ts` (the headless walk), `bake-art.py` (drawn sheets in `art/sheets/` to SVG paths; `docs/ART_PROMPTS.md`) |
 
-Pushing to `main` runs the tests and deploys to GitHub Pages (`.github/workflows/deploy.yml`).
+Pushing to `main` runs the tests, builds, walks through the build, and only then deploys to GitHub
+Pages (`.github/workflows/deploy.yml`).
 
 ## Roadmap
 
