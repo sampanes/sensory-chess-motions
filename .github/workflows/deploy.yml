@@ -43,9 +43,8 @@ jobs:
       - name: Build
         run: npm run build
       # A finger's walk through the built game in a headless browser (scripts/walk.ts): the home
-      # screen, every road, every puzzle on them. Nothing is deployed if it trips.
-      - name: Get a browser for the walk
-        run: npx playwright install --with-deps chromium
+      # screen, every road, every puzzle on them. Nothing is deployed if it trips. It uses the
+      # Chrome that the runner comes with: no browser is downloaded.
       - name: Walk through the built game
         run: npm run walk
       - name: Setup Pages

@@ -62,7 +62,8 @@ npm run walk       (a headless browser plays through dist/: home, every road, ev
 ```
 
 Tests use Node's built-in test runner and need Node 22.18+ (Node 24 recommended); no test packages.
-The walk uses Playwright and needs its browser once: `npx playwright install chromium`.
+The walk uses Playwright with its own browser (`npx playwright install chromium`, once) or, without
+one, a Chrome or Edge that is already installed.
 
 ### Adding a puzzle
 

@@ -3,7 +3,8 @@
 // screen that does not open, a road with a puzzle that crashes, or a win that
 // is not saved never reaches the kids.
 //
-// It needs a browser once: `npx playwright install chromium`.
+// It uses Playwright's own browser if there is one (`npx playwright install chromium`), and
+// otherwise a Chrome or Edge that is installed on the computer, as on the deploy's runner.
 //
 // What it checks, on the real `dist/index.html`:
 //   - home is four doors and today's puzzle, and fits a small phone without scrolling
@@ -16,7 +17,7 @@
 
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium, type Page } from 'playwright';
+import { chromium, type Browser, type Page } from 'playwright';
 import { BEDTIME_LEVELS } from '../src/content/bedtime.ts';
 import { HELP_LEVELS } from '../src/content/helpers.ts';
 import { DOOR_IDS, DOORS, roadLength, stopsOf } from '../src/content/roads.ts';
@@ -38,7 +39,21 @@ function check(what: string, ok: boolean, saw = ''): void {
   if (!ok || process.argv.includes('--all')) console.log(ok ? 'ok  ' : 'FAIL', what, saw);
 }
 
-const browser = await chromium.launch();
+async function launch(): Promise<Browser> {
+  const tried: string[] = [];
+  for (const channel of [undefined, 'chrome', 'msedge', 'chromium']) {
+    try {
+      const browser = await chromium.launch(channel ? { channel } : {});
+      console.log(`walking with ${channel ?? "Playwright's own browser"} ${browser.version()}`);
+      return browser;
+    } catch (e) {
+      tried.push(`${channel ?? 'own'}: ${String(e).split('\n')[0]}`);
+    }
+  }
+  console.error(`no browser to walk with\n${tried.join('\n')}`);
+  process.exit(1);
+}
+const browser = await launch();
 const PHONE = { width: 390, height: 844 };
 
 async function open(viewport: { width: number; height: number }, saved?: Progress): Promise<Page> {
